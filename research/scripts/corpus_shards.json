@@ -1,0 +1,94 @@
+{
+  "cs-2021.parquet": [
+    "https://huggingface.co/datasets/ragarwal/arxiv-markdown/resolve/64afbfa92b18789ab91e5f6cb84543202187d49a/cs/2021/part-0000.parquet",
+    "7f330ea9d68e4f7f5577a37b7193f1c7bb0c39d0a4b84dedcc5df07eb4a3ad50"
+  ],
+  "cs-2022.parquet": [
+    "https://huggingface.co/datasets/ragarwal/arxiv-markdown/resolve/64afbfa92b18789ab91e5f6cb84543202187d49a/cs/2022/part-0000.parquet",
+    "55d188019cac61f2e9c02ae10028d37f4284ef65405e577758182f357c5c0815"
+  ],
+  "stat-2019.parquet": [
+    "https://huggingface.co/datasets/ragarwal/arxiv-markdown/resolve/64afbfa92b18789ab91e5f6cb84543202187d49a/stat/2019/part-0000.parquet",
+    "5bde7984d02e97e4d554a82b74419b217283c23246b26b05acd68a56df21d80b"
+  ],
+  "stat-2023.parquet": [
+    "https://huggingface.co/datasets/ragarwal/arxiv-markdown/resolve/64afbfa92b18789ab91e5f6cb84543202187d49a/stat/2023/part-0000.parquet",
+    "7743a995d4743abe1f2fe53577ab70df1977f8d7ec655b0e8959b198d5bd0804"
+  ],
+  "econ-2014-part-0000.parquet": [
+    "https://huggingface.co/datasets/ragarwal/arxiv-markdown/resolve/64afbfa92b18789ab91e5f6cb84543202187d49a/econ/2014/part-0000.parquet",
+    "cf0ce61b34cef44c21c4aab9be0d74599a64ab07c2c14045b314965bfdf9a731"
+  ],
+  "econ-2015-part-0000.parquet": [
+    "https://huggingface.co/datasets/ragarwal/arxiv-markdown/resolve/64afbfa92b18789ab91e5f6cb84543202187d49a/econ/2015/part-0000.parquet",
+    "9cdbf2ed9566695c284a6625bd614bd1bf0e0b62dffe2a05bf7f02e7b84a39bb"
+  ],
+  "econ-2016-part-0000.parquet": [
+    "https://huggingface.co/datasets/ragarwal/arxiv-markdown/resolve/64afbfa92b18789ab91e5f6cb84543202187d49a/econ/2016/part-0000.parquet",
+    "4aaf065eb9cfe7d1ade17bf7a61467815cf9d83a73a784abb5608136ccd3f91a"
+  ],
+  "econ-2017-part-0000.parquet": [
+    "https://huggingface.co/datasets/ragarwal/arxiv-markdown/resolve/64afbfa92b18789ab91e5f6cb84543202187d49a/econ/2017/part-0000.parquet",
+    "020d926305d04ce2ad04cef2225407748ebf72f675c901386ccb6c1ec37f4567"
+  ],
+  "econ-2018-part-0000.parquet": [
+    "https://huggingface.co/datasets/ragarwal/arxiv-markdown/resolve/64afbfa92b18789ab91e5f6cb84543202187d49a/econ/2018/part-0000.parquet",
+    "bad2a149bf28aa60c2878c6d1c4529dada8b20517609fb0985218bf9f884b160"
+  ],
+  "econ-2019-part-0000.parquet": [
+    "https://huggingface.co/datasets/ragarwal/arxiv-markdown/resolve/64afbfa92b18789ab91e5f6cb84543202187d49a/econ/2019/part-0000.parquet",
+    "db62da626614b6d204ec12ff2fd2bc08b07744e7207451788c9ea0aa56664f1f"
+  ],
+  "econ-2020-part-0000.parquet": [
+    "https://huggingface.co/datasets/ragarwal/arxiv-markdown/resolve/64afbfa92b18789ab91e5f6cb84543202187d49a/econ/2020/part-0000.parquet",
+    "bc4ab38140eff0d3bc25f46d62aab87dcc6769d4b4355fc5c6c343e377ac4870"
+  ],
+  "econ-2021-part-0000.parquet": [
+    "https://huggingface.co/datasets/ragarwal/arxiv-markdown/resolve/64afbfa92b18789ab91e5f6cb84543202187d49a/econ/2021/part-0000.parquet",
+    "e40380e43eed5a26193ae530ebd262d06b01b50c51f8c4037df2bf221076d4ab"
+  ],
+  "econ-2022-part-0000.parquet": [
+    "https://huggingface.co/datasets/ragarwal/arxiv-markdown/resolve/64afbfa92b18789ab91e5f6cb84543202187d49a/econ/2022/part-0000.parquet",
+    "608153646f30c69b5af21bb0aa294ebfceab20d5679a05cf0ba78f5033192722"
+  ],
+  "econ-2023-part-0000.parquet": [
+    "https://huggingface.co/datasets/ragarwal/arxiv-markdown/resolve/64afbfa92b18789ab91e5f6cb84543202187d49a/econ/2023/part-0000.parquet",
+    "d0f00daffc192c7b76d8dc52e772360c33018c15069598c17e884af4280a6fbf"
+  ],
+  "econ-2023-part-0001.parquet": [
+    "https://huggingface.co/datasets/ragarwal/arxiv-markdown/resolve/64afbfa92b18789ab91e5f6cb84543202187d49a/econ/2023/part-0001.parquet",
+    "1bb2b7a3eb57d15336fe414e37cf7f0e321eb3449f87a7cbb8794bfd41c663f6"
+  ],
+  "econ-2024-part-0000.parquet": [
+    "https://huggingface.co/datasets/ragarwal/arxiv-markdown/resolve/64afbfa92b18789ab91e5f6cb84543202187d49a/econ/2024/part-0000.parquet",
+    "f8714b71579c2f0586b487f92f0ac9b1a9b07af74889ac411d73ccda745892d8"
+  ],
+  "econ-2025-part-0000.parquet": [
+    "https://huggingface.co/datasets/ragarwal/arxiv-markdown/resolve/64afbfa92b18789ab91e5f6cb84543202187d49a/econ/2025/part-0000.parquet",
+    "869a38faaa643cd2f600ad77cd54e04562f9ab26b64110eacf2c1eed857e7c01"
+  ],
+  "physics-2022-part-0000.parquet": [
+    "https://huggingface.co/datasets/ragarwal/arxiv-markdown/resolve/64afbfa92b18789ab91e5f6cb84543202187d49a/physics/2022/part-0000.parquet",
+    "80ee2ab95fa397dbe8d74ca4122dfaacc437a7608b29236b5b793e32e09fb3f4"
+  ],
+  "physics-2023-part-0000.parquet": [
+    "https://huggingface.co/datasets/ragarwal/arxiv-markdown/resolve/64afbfa92b18789ab91e5f6cb84543202187d49a/physics/2023/part-0000.parquet",
+    "d29d544572ad3bf98d077a56691f2571800d496f977a275568551aa4a9cb9653"
+  ],
+  "physics-2024-part-0000.parquet": [
+    "https://huggingface.co/datasets/ragarwal/arxiv-markdown/resolve/64afbfa92b18789ab91e5f6cb84543202187d49a/physics/2024/part-0000.parquet",
+    "712c53c35ad5f8e08bafe6e04cc7b31e8b3c5b29bcb529f01db61f1444aecb3b"
+  ],
+  "stat-2021-part-0000.parquet": [
+    "https://huggingface.co/datasets/ragarwal/arxiv-markdown/resolve/64afbfa92b18789ab91e5f6cb84543202187d49a/stat/2021/part-0000.parquet",
+    "60196fc3089bfa6a800e221707b154dbd35d3a8063b8588d82acdacf3a007618"
+  ],
+  "stat-2022-part-0000.parquet": [
+    "https://huggingface.co/datasets/ragarwal/arxiv-markdown/resolve/64afbfa92b18789ab91e5f6cb84543202187d49a/stat/2022/part-0000.parquet",
+    "ceff396cfa88c0423661e5de21ab99d2a49d28ec5a936c9a211a25f0fcae6c0b"
+  ],
+  "stat-2024-part-0000.parquet": [
+    "https://huggingface.co/datasets/ragarwal/arxiv-markdown/resolve/64afbfa92b18789ab91e5f6cb84543202187d49a/stat/2024/part-0000.parquet",
+    "36665c24cd54840f0731822aa4d318c464a6c3c08510ba8e74bae1edc89a1740"
+  ]
+}

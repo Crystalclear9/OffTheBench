@@ -1,0 +1,47 @@
+{
+  "run_id": "coding-check",
+  "clock_id": "controller",
+  "service_id": "offline",
+  "mode": "online",
+  "profile": "check",
+  "model": "none",
+  "timeout_s": 120,
+  "episodes": [
+    {
+      "episode_id": "code-0",
+      "scenario": "coding",
+      "case_ref": "marble/046-ready-v1",
+      "at_s": 0.02
+    },
+    {
+      "episode_id": "code-1",
+      "scenario": "coding",
+      "case_ref": "marble/005-dashboard-v1",
+      "at_s": 0.16
+    },
+    {
+      "episode_id": "code-2",
+      "scenario": "coding",
+      "case_ref": "marble/074-shared-v1",
+      "at_s": 0.3
+    },
+    {
+      "episode_id": "click-0",
+      "scenario": "coding",
+      "case_ref": "release/click2800-1-2",
+      "at_s": 0.56
+    },
+    {
+      "episode_id": "click-1",
+      "scenario": "coding",
+      "case_ref": "release/click2800-1-2-partial",
+      "at_s": 0.66
+    },
+    {
+      "episode_id": "click-2",
+      "scenario": "coding",
+      "case_ref": "release/click2800-1-2-compat",
+      "at_s": 0.78
+    }
+  ]
+}

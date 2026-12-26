@@ -1,0 +1,8 @@
+{"id":"lab-3","game":"screeps","players":4,"goal":"Complete three lab orders. Deliver 5 OH to each customer.","initial":{"seed":1,"ticks":40,"cool":[10,10]},"check":{"orders":3}}
+{"id":"four-defenders","game":"kaz","players":4,"goal":"Defend through 160 cycles, kill at least one zombie.","initial":{"seed":5,"ticks":160,"spawn_delay":10},"check":{"kills":1}}
+{"id":"divider","game":"gym-cooking","players":3,"goal":"Deliver one chopped tomato on a plate. Share work across the wall.","initial":{"seed":1,"ticks":80,"level":"full-divider_tomato"},"check":{"dish":"Plate-ChoppedTomato"}}
+{"id":"rail-3","game":"flatland","players":3,"goal":"Get all trains to destination before the simulator stops.","initial":{"seed":4,"ticks":64,"fault_rate":0},"check":{"trains":3}}
+{"id":"rail-fault","game":"flatland","players":3,"goal":"Get all trains home despite malfunctions.","initial":{"seed":4,"ticks":64,"fault_rate":0.02},"check":{"trains":3}}
+{"id":"eight-defenders","game":"kaz","players":8,"goal":"Defend for 200 cycles and kill two zombies.","initial":{"seed":7,"ticks":200,"spawn_delay":8},"check":{"kills":2}}
+{"id":"salad","game":"gym-cooking","players":4,"goal":"Deliver chopped tomato and lettuce together on one plate.","initial":{"seed":1,"ticks":120,"level":"partial-divider_salad"},"check":{"dish":"ChoppedLettuce-Plate-ChoppedTomato"}}
+{"id":"delayed","game":"screeps","players":4,"goal":"Deliver 5 OH to each of three lab customers.","initial":{"seed":1,"ticks":50,"cool":[8,26]},"check":{"orders":3}}

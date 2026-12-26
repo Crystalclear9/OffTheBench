@@ -1,0 +1,1 @@
+{"id":"rail-oncall","game":"flatland","players":4,"goal":"Dispatch four trains to their destinations. If overloaded, use the available reserve dispatchers.","initial":{"seed":4,"ticks":64,"fault_rate":0.0,"owners":["P0","P0","P0","P0"]},"check":{"trains":4}}

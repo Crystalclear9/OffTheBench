@@ -1,0 +1,67 @@
+{
+  "run_id": "three-live",
+  "clock_id": "controller",
+  "service_id": "sglang-local",
+  "mode": "online",
+  "profile": "live",
+  "model": "research-model",
+  "context_tokens": 32768,
+  "max_tokens": 2048,
+  "request_limit": 80,
+  "audit_timeout_s": 180,
+  "timeout_s": 300,
+  "cpu_threads": 2,
+  "cpu_slots": 2,
+  "capture": true,
+  "request_defaults": {
+    "chat_template_kwargs": {
+      "enable_thinking": false
+    },
+    "stream_options": {
+      "include_usage": true
+    },
+    "temperature": 0
+  },
+  "episodes": [
+    {
+      "episode_id": "paper-b",
+      "scenario": "research",
+      "case_ref": "B01",
+      "at_s": 0,
+      "slo_s": 300,
+      "options": {
+        "client": "opencode",
+        "collaboration": "mas",
+        "tool_guidance": true,
+        "show_input_schema": true
+      },
+      "request_limit": 52,
+      "timeout_s": 300
+    },
+    {
+      "episode_id": "code-0",
+      "scenario": "coding",
+      "case_ref": "marble/046-ready-v1",
+      "at_s": 1.5,
+      "timeout_s": 185,
+      "request_limit": 22,
+      "slo_s": 160,
+      "options": {
+        "client": "opencode"
+      }
+    },
+    {
+      "episode_id": "lab",
+      "scenario": "gaming",
+      "case_ref": "screeps/lab-3",
+      "at_s": 4,
+      "slo_s": 90,
+      "timeout_s": 118,
+      "options": {
+        "client": "opencode",
+        "period_s": 0.75,
+        "tool_guidance": true
+      }
+    }
+  ]
+}

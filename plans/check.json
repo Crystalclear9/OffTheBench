@@ -1,0 +1,59 @@
+{
+  "run_id": "joint-check",
+  "clock_id": "controller",
+  "service_id": "offline",
+  "mode": "online",
+  "profile": "check",
+  "model": "none",
+  "timeout_s": 120,
+  "episodes": [
+    {
+      "episode_id": "test-0",
+      "scenario": "research",
+      "case_ref": "A01",
+      "at_s": 0
+    },
+    {
+      "episode_id": "test-1",
+      "scenario": "gaming",
+      "case_ref": "screeps/lab-3",
+      "at_s": 0.07
+    },
+    {
+      "episode_id": "test-2",
+      "scenario": "research",
+      "case_ref": "C03",
+      "at_s": 0.14
+    },
+    {
+      "episode_id": "test-3",
+      "scenario": "gaming",
+      "case_ref": "flatland/rail-3",
+      "at_s": 0.21000000000000002
+    },
+    {
+      "episode_id": "test-4",
+      "scenario": "research",
+      "case_ref": "B02",
+      "at_s": 0.28
+    },
+    {
+      "episode_id": "test-5",
+      "scenario": "gaming",
+      "case_ref": "kaz/four-defenders",
+      "at_s": 0.35000000000000003
+    },
+    {
+      "episode_id": "test-6",
+      "scenario": "gaming",
+      "case_ref": "gym-cooking/divider",
+      "at_s": 0.42000000000000004
+    },
+    {
+      "episode_id": "test-7",
+      "scenario": "research",
+      "case_ref": "A01",
+      "at_s": 0.49000000000000005
+    }
+  ]
+}

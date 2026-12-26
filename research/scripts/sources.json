@@ -1,0 +1,34 @@
+{
+  "cs-2021.parquet": [
+    "https://huggingface.co/datasets/ragarwal/arxiv-markdown/resolve/64afbfa92b18789ab91e5f6cb84543202187d49a/cs/2021/part-0000.parquet",
+    "7f330ea9d68e4f7f5577a37b7193f1c7bb0c39d0a4b84dedcc5df07eb4a3ad50"
+  ],
+  "cs-2022.parquet": [
+    "https://huggingface.co/datasets/ragarwal/arxiv-markdown/resolve/64afbfa92b18789ab91e5f6cb84543202187d49a/cs/2022/part-0000.parquet",
+    "55d188019cac61f2e9c02ae10028d37f4284ef65405e577758182f357c5c0815"
+  ],
+  "stat-2019.parquet": [
+    "https://huggingface.co/datasets/ragarwal/arxiv-markdown/resolve/64afbfa92b18789ab91e5f6cb84543202187d49a/stat/2019/part-0000.parquet",
+    "5bde7984d02e97e4d554a82b74419b217283c23246b26b05acd68a56df21d80b"
+  ],
+  "stat-2023.parquet": [
+    "https://huggingface.co/datasets/ragarwal/arxiv-markdown/resolve/64afbfa92b18789ab91e5f6cb84543202187d49a/stat/2023/part-0000.parquet",
+    "7743a995d4743abe1f2fe53577ab70df1977f8d7ec655b0e8959b198d5bd0804"
+  ],
+  "test-00000-of-00001-724549452f5f5dcb.parquet": [
+    "https://huggingface.co/datasets/birkhoffg/folktables-acs-income/resolve/4339f5692616bb35fdc47e33f19f07778b4e7f5b/data/test-00000-of-00001-724549452f5f5dcb.parquet",
+    "3aae7bb8139a98ae6ff6eeb4ce390b787726fe0ec1e114738d1ed439251dc5b1"
+  ],
+  "train-00000-of-00002-a71537175a4688ae.parquet": [
+    "https://huggingface.co/datasets/birkhoffg/folktables-acs-income/resolve/4339f5692616bb35fdc47e33f19f07778b4e7f5b/data/train-00000-of-00002-a71537175a4688ae.parquet",
+    "37d64b51cb20b0a9c56818557e6e40bb7dffffdf0ffa452085af1886aa9e9596"
+  ],
+  "train-00001-of-00002-b62ecdf1723bbfaf.parquet": [
+    "https://huggingface.co/datasets/birkhoffg/folktables-acs-income/resolve/4339f5692616bb35fdc47e33f19f07778b4e7f5b/data/train-00001-of-00002-b62ecdf1723bbfaf.parquet",
+    "8c2e0ef523844b2967edea8d2687f717237af63afa557fcaaa3dc14c12d427bf"
+  ],
+  "2108.04884.html": [
+    "https://arxiv.org/html/2108.04884",
+    "456a18ef6aa4cb23b218e79c2d492bb0a76f7c666eab8722d79a509d2491883d"
+  ]
+}

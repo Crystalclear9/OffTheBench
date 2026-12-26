@@ -1,0 +1,32 @@
+{
+  "run_id": "holdout-check",
+  "mode": "online",
+  "profile": "check",
+  "clock_id": "controller",
+  "service_id": "offline",
+  "model": "none",
+  "timeout_s": 180,
+  "audit_timeout_s": 360,
+  "cpu_slots": 2,
+  "cpu_threads": 2,
+  "episodes": [
+    {
+      "episode_id": "controlled-0",
+      "scenario": "research",
+      "case_ref": "A13-V1",
+      "at_s": 0
+    },
+    {
+      "episode_id": "controlled-1",
+      "scenario": "research",
+      "case_ref": "B13-V2",
+      "at_s": 0.5
+    },
+    {
+      "episode_id": "controlled-2",
+      "scenario": "research",
+      "case_ref": "C13-V3",
+      "at_s": 1
+    }
+  ]
+}
