@@ -4,9 +4,9 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from otb.batch import run_batch
-from otb.manuscript import Manuscript
-from otb.opencode import OpenCode
+from runtime.batch import run_batch
+from runtime.manuscript import Manuscript
+from runtime.opencode import OpenCode
 
 
 class CaseBudget(unittest.IsolatedAsyncioTestCase):
@@ -14,9 +14,9 @@ class CaseBudget(unittest.IsolatedAsyncioTestCase):
         project = SimpleNamespace()
         clock = Mock()
         clock.monotonic.side_effect = [0, 2, 1682]
-        with (patch("otb.batch.time", clock), patch("otb.batch.signing_key"),
-              patch("otb.batch.Project", return_value=project),
-              patch("otb.batch.deliver") as deliver, patch("otb.batch.evaluate") as evaluate):
+        with (patch("runtime.batch.time", clock), patch("runtime.batch.signing_key"),
+              patch("runtime.batch.Project", return_value=project),
+              patch("runtime.batch.deliver") as deliver, patch("runtime.batch.evaluate") as evaluate):
             await run_batch(["A07"], None, object(), deadline=1680,
                             evaluation_timeout=300, case_timeout=1770)
         self.assertEqual(deliver.await_args.args[-1], 1680)

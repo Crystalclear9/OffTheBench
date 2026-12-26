@@ -103,7 +103,7 @@ def main():
         require(args.scene in {None, "research", "gaming", *adapters}, "unknown scenario")
         if args.scene in (None, "research"):
             subprocess.run([default_research_python(),
-                            "-B", "-m", "otb", "--list-cases", "--case", "all"], cwd=RESEARCH, check=True)
+                            "-B", "-m", "runtime", "--list-cases", "--case", "all"], cwd=RESEARCH, check=True)
         if args.scene in (None, "gaming"):
             for (group, case), n in catalogue().items():
                 print(case, group, n, sep="\t")

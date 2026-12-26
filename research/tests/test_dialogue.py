@@ -8,8 +8,8 @@ from unittest.mock import AsyncMock, Mock
 
 import httpx
 
-from otb.adapter import ChatCompletions, JsonAgent
-from otb.assessment import (
+from runtime.adapter import ChatCompletions, JsonAgent
+from runtime.assessment import (
     audit_graph,
     bind_document,
     check,
@@ -20,12 +20,12 @@ from otb.assessment import (
     review_page,
     replay,
 )
-from otb.library import Library
-from otb.opencode import OpenCode, OutputPages
-from otb.runtime import Project
-from otb.team import CONTRACT, Team
-from scenarios import CASES
-from scenarios.research.folktables.holdout import measure, validation_rows
+from runtime.library import Library
+from runtime.opencode import OpenCode, OutputPages
+from runtime.project import Project
+from runtime.team import CONTRACT, Team
+from queries import CASES
+from queries.folktables.holdout import measure, validation_rows
 
 
 class Transcript:
@@ -97,7 +97,7 @@ class Dialogue(unittest.IsolatedAsyncioTestCase):
         self.assertIn("[arxiv:2108.04884]", final["paper"])
 
     async def test_offline_timeout_preserves_delivery(self):
-        from otb.batch import evaluate
+        from runtime.batch import evaluate
 
         p = self.p
         p.research_s = 3.0
@@ -105,7 +105,7 @@ class Dialogue(unittest.IsolatedAsyncioTestCase):
         async def stall(*args, **kwargs):
             await asyncio.Event().wait()
 
-        with unittest.mock.patch("otb.batch.check", stall), unittest.mock.patch.object(p, "close"):
+        with unittest.mock.patch("runtime.batch.check", stall), unittest.mock.patch.object(p, "close"):
             result = await evaluate(p, None, ({}, 3.0), None, audit="quick", evaluation_timeout=0.02)
         self.assertEqual(result["status"], "evaluation_timeout")
         self.assertEqual(result["delivered_s"], 3.0)
@@ -1157,7 +1157,7 @@ class Dialogue(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(correction["closure_keys"], ["R1", "R10"])
 
     async def test_malformed_judge_cannot_accept_or_reject_a_paper(self):
-        from otb.batch import evaluate
+        from runtime.batch import evaluate
 
         p = self.p
         draft = self.draft(self.issue()["receipt_id"])
@@ -1530,7 +1530,7 @@ class Dialogue(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("paper.draft", self.p.evidence.nodes)
 
     async def test_public_validation_independent_of_benchmark(self):
-        from scenarios.research.folktables.holdout import diagnose
+        from queries.folktables.holdout import diagnose
 
         class Predictor:
             async def run(self, script, data, inputs, files):

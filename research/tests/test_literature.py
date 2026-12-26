@@ -8,11 +8,11 @@ from collections import Counter
 
 import numpy as np
 
-from otb import ROOT
-from otb.assessment import cited_papers
-from otb.library import Library, articles
-from scenarios.research.panels.briefs import QUESTIONS
-from scenarios.research.panels.reference import readings
+from runtime import ROOT
+from runtime.assessment import cited_papers
+from runtime.library import Library, articles
+from queries.panels.briefs import QUESTIONS
+from queries.panels.reference import readings
 
 
 class SharedLiterature(unittest.TestCase):

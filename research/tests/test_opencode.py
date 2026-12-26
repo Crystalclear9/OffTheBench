@@ -12,14 +12,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
 
-from otb import ROOT
-from otb.adapter import ChatCompletions, JsonAgent
-from otb.batch import run_batch
-from otb.evidence import encode
-from otb.library import Library
-from otb.opencode import CLI, OpenCode, OutputPages
-from otb.sandbox import Pool
-from otb.workload import analyze
+from runtime import ROOT
+from runtime.adapter import ChatCompletions, JsonAgent
+from runtime.batch import run_batch
+from runtime.evidence import encode
+from runtime.library import Library
+from runtime.opencode import CLI, OpenCode, OutputPages
+from runtime.sandbox import Pool
+from runtime.workload import analyze
 
 COUNT = """import os
 with open(os.environ['OTB_DATA']) as f:
@@ -205,6 +205,31 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(b"data: [DONE]\n\n")
 
 
+class GuidedHandoff(unittest.IsolatedAsyncioTestCase):
+    def test_draft_and_review_are_different_states(self):
+        cli = OpenCode(None, None)
+        self.assertFalse(cli.manuscript_status()["has_draft"])
+        cli.manuscript.update({"manuscript_markdown": "Draft"})
+        self.assertEqual(cli.manuscript_status()["review_saved"], {"revision": 1})
+        with self.assertRaises(ValueError):
+            cli.manuscript.update({"manuscript_markdown": "Replacement", "revision": 1})
+        self.assertFalse(cli.manuscript_status()["review_complete"])
+        cli.issues = [{"id": "R1"}]
+        self.assertEqual(cli.manuscript_status()["missing_responses"], ["R1"])
+        self.assertEqual(cli.manuscript.revision, 1)
+
+    async def test_only_returned_delegate_exposes_read_citations(self):
+        from types import SimpleNamespace
+        project = SimpleNamespace(members={"lead", "a", "b"}, read_papers={"a":{"2108.04884"}, "b":{"other"}},
+                                  tool_guidance=True, task_evidence=lambda *a: [], event=lambda *a, **k: None)
+        cli = OpenCode(project, None)
+        text = await cli.dispatch("lead","L","task_end",dict(task_id="a",output="returned"))
+        self.assertIn("[arxiv:2108.04884]", text)
+        self.assertNotIn("other",text)
+        project.tool_guidance = False
+        self.assertEqual(await cli.dispatch("lead","L","task_end",dict(task_id="a",output="plain")), "plain")
+
+
 class OutputTests(unittest.TestCase):
     def setUp(self):
         spool = tempfile.TemporaryFile()
@@ -240,7 +265,7 @@ class OutputTests(unittest.TestCase):
                 self.outputs.read("lead", first["output_id"], invalid)
 
 
-@unittest.skipUnless(CLI.exists(), "Install OpenCode with npm ci --prefix otb/opencode")
+@unittest.skipUnless(CLI.exists(), "Install OpenCode with npm ci --prefix runtime/opencode")
 class Integration(unittest.IsolatedAsyncioTestCase):
     async def test_native_large_results(self):
         replies = {
@@ -280,7 +305,7 @@ class Integration(unittest.IsolatedAsyncioTestCase):
         env = dict(OTB_BASE_URL=f"http://127.0.0.1:{server.server_port}/v1",
                    OTB_MODEL="test", PATH="/usr/bin:/bin")
         with (tempfile.TemporaryDirectory(dir=ROOT) as folder,
-              patch("otb.runtime.ROOT", Path(folder)), patch.dict(os.environ, env, clear=True)):
+              patch("runtime.project.ROOT", Path(folder)), patch.dict(os.environ, env, clear=True)):
             record, = await run_batch(["A01"], Library(), Worker(), lambda _: None,
                                       team_type=LargeResults, collaboration="single", deadline=20)
             self.assertEqual(record["status"], "incomplete_no_submit", record)
@@ -320,7 +345,7 @@ class Integration(unittest.IsolatedAsyncioTestCase):
                    OTB_CONTEXT_LENGTH="98304", OTB_OUTPUT_LENGTH="40960",
                    OTB_SERVER_CONTEXT_LENGTH="131072")
         with (tempfile.TemporaryDirectory(dir=ROOT) as folder,
-              patch("otb.runtime.ROOT", Path(folder)), patch.dict(os.environ, env, clear=True)):
+              patch("runtime.project.ROOT", Path(folder)), patch.dict(os.environ, env, clear=True)):
             record, = await run_batch(["A01"], Library(), Worker(), lambda _: None,
                                       team_type=OpenCode, collaboration="single", deadline=20)
             self.assertEqual(record["status"], "incomplete_no_submit", record)
@@ -371,7 +396,7 @@ class Integration(unittest.IsolatedAsyncioTestCase):
         )
         with (
             tempfile.TemporaryDirectory(dir=ROOT) as folder,
-            patch("otb.runtime.ROOT", Path(folder)),
+            patch("runtime.project.ROOT", Path(folder)),
             patch.dict(os.environ, env, clear=True),
         ):
             os.environ["PATH"] = "/usr/bin:/bin"

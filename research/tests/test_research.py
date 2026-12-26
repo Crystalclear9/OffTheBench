@@ -6,13 +6,13 @@ import unittest
 
 import httpx
 
-from otb import ROOT
-from otb.adapter import ChatCompletions, JsonAgent
-from otb.assessment import bind_document, check, data_controls, probes, record
-from otb.library import Library
-from otb.runtime import Project
-from otb.sandbox import Pool
-from otb.team import Team
+from runtime import ROOT
+from runtime.adapter import ChatCompletions, JsonAgent
+from runtime.assessment import bind_document, check, data_controls, probes, record
+from runtime.library import Library
+from runtime.project import Project
+from runtime.sandbox import Pool
+from runtime.team import Team
 
 COUNT = """
 import json,os
@@ -33,7 +33,7 @@ class Research(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(self.p.close)
 
     def test_task_contract(self):
-        from scenarios.research.folktables.catalog import CASES
+        from queries.folktables.catalog import CASES
 
         natural = [case for case in CASES.values() if case.track == "natural"]
         self.assertEqual(len(CASES), 20)
@@ -53,7 +53,7 @@ class Research(unittest.IsolatedAsyncioTestCase):
 
     def test_paired_short_inputs(self):
         import pandas as pd
-        from scenarios.research.folktables.catalog import CASES
+        from queries.folktables.catalog import CASES
 
         for task in {t.panel: t for t in CASES.values()}.values():
             full = pd.read_csv(task.full_data)
@@ -101,7 +101,7 @@ class Research(unittest.IsolatedAsyncioTestCase):
 
     def test_policy_panels(self):
         import pandas as pd
-        from scenarios import CASES
+        from queries import CASES
 
         tasks = [CASES[f"A14-V{i}"] for i in range(1, 5)]
         signals = json.loads((tasks[0].evaluation_root / "signals.json").read_text())
@@ -130,7 +130,7 @@ class Research(unittest.IsolatedAsyncioTestCase):
 
     def test_policy_cost(self):
         import pandas as pd
-        from scenarios.research.folktables.holdout import measure
+        from queries.folktables.holdout import measure
 
         frame = pd.DataFrame(dict(SEX=[1, 1, 2, 2], Y=[0, 1, 0, 1]))
         scores = {"base": [1 / 3, 0.3, 0, 0.4], "other": [0, 1, 0, 1]}
@@ -448,7 +448,7 @@ report({"test":{"auc":roc_auc_score(y, y)}, "n":len(y)})
         draft["sources"] = []
         from unittest.mock import patch
 
-        with patch("otb.team.record", side_effect=ValueError("registration failed")):
+        with patch("runtime.team.record", side_effect=ValueError("registration failed")):
             with self.assertRaises(ValueError):
                 await team.act("lead", "review", draft)
         self.assertIsNone(team.issues)

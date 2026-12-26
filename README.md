@@ -10,6 +10,8 @@ OffTheBench 用一张任务计划把 Research 和 Gaming 委托投给同一推�
 | [plans](plans) | 单场景、混合投递和环境检查的 JSON 计划 |
 | [tests](tests) | 控制器、流式回放、场景扩展和原生 CLI 联调测试 |
 
+每个场景的 `scene_bridge.py` 连接公共控制器，`queries/` 存放任务和数据定义，`runtime/` 负责执行，`scripts/` 准备运行环境，`tests/` 检查场景行为。两个场景都可以从仓库根目录使用各自的 `run.sh` 独立运行。公共网关与跨场景测量统一使用根目录的 `run.sh`。
+
 ## 1. 最小安装
 
 在仓库根目录执行。控制器使用 Python 3.12。单元测试默认访问本机回环服务，缺少完整场景依赖时会跳过相应测试。
@@ -27,7 +29,7 @@ python3.12 -m venv .venv
 
 ### Research
 
-[题目注册表](research/scenarios/__init__.py)将 [A 类委托](research/scenarios/research/folktables) 与 [B、C 类委托](research/scenarios/research/panels/briefs.py) 展开为可投递实例。运行包和数据构建工具各自有依赖清单。
+[题目注册表](research/queries/__init__.py)将 [A 类委托](research/queries/folktables) 与 [B、C 类委托](research/queries/panels/briefs.py) 展开为可投递实例。运行包和数据构建工具各自有依赖清单。
 
 ```bash
 cd research
@@ -51,23 +53,23 @@ cd ..
 ```bash
 python3.12 -m venv gaming/.local/venv
 gaming/.local/venv/bin/python -m pip install -r gaming/requirements.txt
-gaming/.local/venv/bin/python gaming/prepare.py
+gaming/run.sh scripts.prepare
 ```
 
-[基础任务](gaming/cases.jsonl) 带有控制序列。[候补调度](gaming/extension.jsonl) 和[附加地图](gaming/levels.jsonl) 走在线客户端。准备脚本获取固定版本的 [gym-cooking](https://github.com/rosewang2008/gym-cooking/tree/74570c1f1a88fabf8fb7d3ddec10aaf2274a2403) 和 [Screeps 所需组件](gaming/screeps/lab-sources.json)。运行时保留各自的环境时钟和终态检查。
+[基础任务](gaming/queries/cases.jsonl) 带有控制序列。[候补调度](gaming/queries/extension.jsonl) 和[附加地图](gaming/queries/levels.jsonl) 走在线客户端。准备脚本获取固定版本的 [gym-cooking](https://github.com/rosewang2008/gym-cooking/tree/74570c1f1a88fabf8fb7d3ddec10aaf2274a2403) 和 [Screeps 所需组件](gaming/runtime/screeps/lab-sources.json)。运行时保留各自的环境时钟和终态检查。
 
 ### 真实 CLI 与跨场景测试
 
-OpenCode 依赖由 [npm 锁文件](research/otb/opencode/package-lock.json) 固定。以下命令在首次配置时执行，Research 直接使用该安装，Gaming 通过 PATH 查找同一可执行文件。
+OpenCode 依赖由 [npm 锁文件](research/runtime/opencode/package-lock.json) 固定。以下命令在首次配置时执行，Research 直接使用该安装，Gaming 通过 PATH 查找同一可执行文件。
 
 ```bash
-npm ci --prefix research/otb/opencode
-export PATH="$PWD/research/otb/opencode/node_modules/.bin:$PATH"
+npm ci --prefix research/runtime/opencode
+export PATH="$PWD/research/runtime/opencode/node_modules/.bin:$PATH"
 export OTB_TMPDIR="$(mktemp -d)"
 export TMPDIR="$OTB_TMPDIR"
 .venv/bin/python -B -m unittest discover -s tests -v
-(cd gaming && .local/venv/bin/python -B -m unittest -v test_suite test_harnesses)
-(cd research && ./otb.sh unittest discover -s tests -v)
+gaming/run.sh unittest discover -s tests -v
+research/run.sh unittest discover -s tests -v
 ./run.sh run plans/mixed-check.json --out results/check
 ./run.sh check results/check
 ./run.sh analyze results/check
@@ -100,6 +102,8 @@ export OTB_UPSTREAM=http://127.0.0.1:8000/v1
 - 每行的 `episode_id` 唯一，`case_ref` 可以重复。`at_s` 是从批次起点计算的到达时间，`slo_s` 是交付目标，`timeout_s` 是硬截止。计时从计划到达开始，扩充团队和修订都沿用同一截止时间。
 - 启用 `capture` 会保存完整请求正文，其中可能包含提示、工具输出和私有材料。只在受信目录内保存和回放。每次运行选择一个全新的输出目录。
 - 回放重发相同请求体，按照可观测会话和显式依赖调度。流式委派用工具序号、名称和完整 JSON 参数匹配。回放不重新运行客户端或业务工具。`check --source` 核对原始请求、成员、接口、摘要、成功数和缺失数。需分别查看未解析依赖以及输入、输出长度覆盖率。
+
+Research 的 OpenCode 客户端可显式启用 `tool_guidance`。开启后，成员返回时带上本次会话实际阅读过的文献标签，送审工具出错时向主会话返回当前草稿版本和审稿状态。作者仍需自行选择引用、修改论文和回复审稿意见。比较服务时应固定该选项与 `show_input_schema`。
 
 ### 输出文件
 

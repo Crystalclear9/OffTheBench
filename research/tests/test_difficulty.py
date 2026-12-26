@@ -9,13 +9,13 @@ import unittest
 
 import pandas as pd
 
-from otb import ROOT
-from scenarios import CASES, CORE_CASES, select_cases
-from scenarios.research import DIFFICULTY
-from scenarios.research.folktables.catalog import TOPIC
-from scenarios.research.folktables.studies import STATES
-from scenarios.research.panels.air import study
-from scenarios.research.panels.reference import evaluate_panel, valid_decomposition
+from runtime import ROOT
+from queries import CASES, CORE_CASES, select_cases
+from queries.base import DIFFICULTY
+from queries.folktables.catalog import TOPIC
+from queries.folktables.studies import STATES
+from queries.panels.air import study
+from queries.panels.reference import evaluate_panel, valid_decomposition
 
 
 class Catalogue(unittest.TestCase):
@@ -70,7 +70,7 @@ class Catalogue(unittest.TestCase):
                 select_cases(group, "hard")
 
     def test_list_needs_no_services_or_data(self):
-        result = subprocess.run([sys.executable, "-m", "otb", "--list-cases", "--case", "core",
+        result = subprocess.run([sys.executable, "-m", "runtime", "--list-cases", "--case", "core",
                                  "--difficulty", "easy"], cwd=ROOT, capture_output=True, text=True, check=True)
         self.assertEqual([line.split("\t")[0] for line in result.stdout.splitlines()], ["A01", "B02", "C05"])
 
@@ -87,7 +87,7 @@ class Evidence(unittest.TestCase):
 
     def test_policy_weights_are_fixed_before_the_raise(self):
         from math import log
-        from scenarios.research.panels.labor import study as labor
+        from queries.panels.labor import study as labor
 
         # A small county gains jobs, a large one loses jobs, controls are flat.
         rows = [dict(county=c, period=q, ln_min=float(c != "control" and q >= 69),

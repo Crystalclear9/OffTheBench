@@ -35,7 +35,7 @@ class Extensions(unittest.IsolatedAsyncioTestCase):
             check_options(plan("case/1", "unregistered"))
 
     def test_game_dataset_is_selected_and_pinned(self):
-        first = (ROOT / "gaming/cases.jsonl").read_text().splitlines()[0]
+        first = (ROOT / "gaming/queries/cases.jsonl").read_text().splitlines()[0]
         path = self.dir / "imported.jsonl"
         path.write_text(first)
         with patch.dict(os.environ, OTB_GAMING_PACKS=str(path)):

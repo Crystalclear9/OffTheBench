@@ -25,7 +25,7 @@ with ThreadingHTTPServer(('127.0.0.1',0), Handler) as server:
 
 
 @unittest.skipUnless(sys.platform == "linux" and (RESEARCH / "assets/library/papers.sqlite").is_file()
-                     and (RESEARCH / "otb/opencode/node_modules/.bin/opencode").exists(),
+                     and (RESEARCH / "runtime/opencode/node_modules/.bin/opencode").exists(),
                      "requires the Linux Research assets and CLI")
 class ResearchBridge(unittest.IsolatedAsyncioTestCase):
     async def test_review_submit_and_deferred_judge(self):

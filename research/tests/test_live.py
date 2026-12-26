@@ -13,9 +13,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
 
-from otb import ROOT
-from otb.adapter import ChatCompletions
-from scenarios import CASES
+from runtime import ROOT
+from runtime.adapter import ChatCompletions
+from queries import CASES
 
 COUNT = """
 import json, os
@@ -86,7 +86,7 @@ class Handler(BaseHTTPRequestHandler):
 
 class Services(unittest.IsolatedAsyncioTestCase):
     async def test_separate_services_and_credentials(self):
-        from otb.__main__ import validate_formal
+        from runtime.__main__ import validate_formal
 
         args = Namespace(opencode=True, live=False, collaboration="mas", trace=["requests"])
         env = dict(OTB_BASE_URL="http://localhost:8000/v1", OTB_MODEL="research",
@@ -134,16 +134,16 @@ class LiveCLI(unittest.TestCase):
         (run / "events.jsonl").write_text("")
         env = dict(OTB_BASE_URL="http://localhost:8000/v1", OTB_MODEL="team",
                    OTB_JUDGE_MODEL="judge", OTB_METADATA="1")
-        argv = ["otb", "--live", "--formal", "--case", "B13-V1", "--trace", "requests.jsonl"]
+        argv = ["runtime", "--live", "--formal", "--case", "B13-V1", "--trace", "requests.jsonl"]
         for status, missing in [("accepted", False), ("accepted", True), ("timeout", False)]:
             record = dict(id=run.name, instance="B13-V1", mode="agent", track="controlled",
                           audit="sample", data_scale="short", status=status,
                           collaboration=dict(policy="mas", required=2))
             with (
                 self.subTest(status=status, missing=missing),
-                patch("otb.ROOT", root), patch("otb.report.ROOT", root),
-                patch("otb.library.Library"), patch("otb.batch.run_batch", return_value=[record]),
-                patch("otb.workload.from_trace") as trace,
+                patch("runtime.ROOT", root), patch("runtime.report.ROOT", root),
+                patch("runtime.library.Library"), patch("runtime.batch.run_batch", return_value=[record]),
+                patch("runtime.workload.from_trace") as trace,
                 patch.dict(os.environ, env, clear=True), patch("sys.argv", argv),
                 redirect_stdout(io.StringIO()),
             ):
@@ -154,10 +154,10 @@ class LiveCLI(unittest.TestCase):
                                               preflight_input_share=None)
                 if status == "timeout":
                     with self.assertRaises(SystemExit) as exc:
-                        runpy.run_module("otb", run_name="__main__")
+                        runpy.run_module("runtime", run_name="__main__")
                     self.assertNotEqual(exc.exception.code, 0)
                 else:
-                    runpy.run_module("otb", run_name="__main__")
+                    runpy.run_module("runtime", run_name="__main__")
                 saved = json.loads((run / "summary.json").read_text())
                 self.assertEqual(saved["status"], status)
                 self.assertNotIn("workload_gate", saved)
@@ -165,7 +165,7 @@ class LiveCLI(unittest.TestCase):
                 self.assertEqual(saved["collaboration"].get("overlap_s"), None if missing else 0)
 
     def test_default_validation_skips_judge_and_replay(self):
-        with patch("otb.assessment.replay") as replay:
+        with patch("runtime.assessment.replay") as replay:
             records, runs = self.run_live("--case", "A01")
             replay.assert_not_awaited()
         record, = records
@@ -184,7 +184,7 @@ class LiveCLI(unittest.TestCase):
         samples = dict(scope="service", samples=0, metrics={})
         readings = [ValueError("missing online window"), OSError("log unavailable")]
         readings.extend([samples] * (len(CASES) - len(readings)))
-        with patch("otb.telemetry.read_telemetry", side_effect=readings):
+        with patch("runtime.telemetry.read_telemetry", side_effect=readings):
             records, runs = self.run_live("--case", "all", "--telemetry", "sample.log")
         self.assertEqual([r["instance"] for r in records], list(CASES))
         self.assertTrue(all(r["status"] == "validated" for r in records))
@@ -220,7 +220,7 @@ class LiveCLI(unittest.TestCase):
                 OTB_ABORT_URL="",
             )
             argv = [
-                "otb",
+                "runtime",
                 "--live", *flags,
                 "--collaboration", "single",
                 "--cpu-threads", "2",
@@ -228,16 +228,16 @@ class LiveCLI(unittest.TestCase):
             ]
             try:
                 with (
-                    patch("otb.runtime.ROOT", path),
+                    patch("runtime.project.ROOT", path),
                     # Keep worker assets at their real location even when this test runs alone.
-                    patch("otb.sandbox.ROOT", ROOT),
-                    patch("otb.ROOT", path),
-                    patch("otb.report.ROOT", path),
+                    patch("runtime.sandbox.ROOT", ROOT),
+                    patch("runtime.ROOT", path),
+                    patch("runtime.report.ROOT", path),
                     patch.dict(os.environ, env),
                     patch("sys.argv", argv),
                     redirect_stdout(io.StringIO()) as output,
                 ):
-                    runpy.run_module("otb", run_name="__main__")
+                    runpy.run_module("runtime", run_name="__main__")
             finally:
                 server.shutdown()
                 thread.join()

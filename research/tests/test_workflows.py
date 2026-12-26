@@ -10,14 +10,14 @@ from unittest.mock import patch
 
 import httpx
 
-from otb.adapter import ChatCompletions, JsonAgent
-from otb.assessment import bind_document, check, data_controls, packet, probes, record, replay
-from otb.library import Library
-from otb.runtime import Project
-from otb.sandbox import Pool
-from otb.team import Team
-from scenarios import CASES
-from scenarios.research import ResearchTask
+from runtime.adapter import ChatCompletions, JsonAgent
+from runtime.assessment import bind_document, check, data_controls, packet, probes, record, replay
+from runtime.library import Library
+from runtime.project import Project
+from runtime.sandbox import Pool
+from runtime.team import Team
+from queries import CASES
+from queries.base import ResearchTask
 
 EXPORT = """
 import json,os
@@ -193,7 +193,7 @@ report({"n":2}, tables={"plain":data, "states":states, "shift":data.set_axis(pd.
         self.assertIn(b"CA,1,0.1", files["multi.csv"])
 
     async def test_parquet_footer_and_json_constants(self):
-        from otb.evidence import export_info
+        from runtime.evidence import export_info
 
         p = self.p
         script = """

@@ -6,9 +6,9 @@ import os
 import time
 from pathlib import Path
 
-from cases import load_cases
-from run import CONTROLS, Episode, save
-from tasks import ROOT
+from runtime.cases import load_cases
+from runtime.episode import CONTROLS, Episode, save
+from runtime.tasks import ROOT
 
 
 class MeasuredGame(Episode):
@@ -68,7 +68,7 @@ class Engine:
     async def run(self, spec, emit, submitted):
         opts = spec["options"]
         dataset = opts.get("dataset", "extension" if spec["case_ref"] == "flatland/rail-oncall" else "cases")
-        packs = {name: str(ROOT / (name + ".jsonl")) for name in ("extension", "cases", "levels")}
+        packs = {name: str(ROOT / "queries" / (name + ".jsonl")) for name in ("extension", "cases", "levels")}
         if os.getenv("OTB_GAME_INDEX"):
             packs = json.loads(os.environ["OTB_GAME_INDEX"])
         if dataset not in packs:

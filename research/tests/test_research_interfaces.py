@@ -7,10 +7,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
-from otb.library import Library
-from otb.manuscript import Manuscript
-from otb.opencode import OpenCode, config, generation_options, model_limits
-from otb.runtime import Project
+from runtime.library import Library
+from runtime.manuscript import Manuscript
+from runtime.opencode import OpenCode, config, generation_options, model_limits
+from runtime.project import Project
 
 
 class Limits(unittest.TestCase):
@@ -40,7 +40,7 @@ class Interfaces(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        with patch("otb.runtime.ROOT", Path(temp.name)):
+        with patch("runtime.project.ROOT", Path(temp.name)):
             self.p = Project("C01", self.library, AsyncMock(), key=b"test")
         self.addCleanup(self.p.close)
         self.team = OpenCode(self.p, None)

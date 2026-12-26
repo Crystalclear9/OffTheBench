@@ -9,13 +9,13 @@ from tempfile import TemporaryDirectory
 
 import pandas as pd
 
-from otb import ROOT
-from otb.assessment import compare_control, verdict_error
-from otb.workload import phases
-from scenarios import CASES
-from scenarios.research.panels import reference
-from scenarios.research.panels.briefs import MECHANISMS
-from scenarios.research.panels.catalog import CASES as PANELS
+from runtime import ROOT
+from runtime.assessment import compare_control, verdict_error
+from runtime.workload import phases
+from queries import CASES
+from queries.panels import reference
+from queries.panels.briefs import MECHANISMS
+from queries.panels.catalog import CASES as PANELS
 
 
 def read(path):

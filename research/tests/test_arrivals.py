@@ -5,14 +5,14 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from otb.batch import arrival_times, run_batch
-from otb.sandbox import Pool
+from runtime.batch import arrival_times, run_batch
+from runtime.sandbox import Pool
 
 
 class Arrivals(unittest.IsolatedAsyncioTestCase):
     def test_offline_capacity(self):
-        with patch("otb.sandbox.sys.platform", "linux"), patch(
-            "otb.sandbox.os.sched_getaffinity", return_value=set(range(8)), create=True
+        with patch("runtime.sandbox.sys.platform", "linux"), patch(
+            "runtime.sandbox.os.sched_getaffinity", return_value=set(range(8)), create=True
         ):
             self.assertEqual(Pool(2, threads=4).offline_pool().slots, 2)
             self.assertEqual(Pool(2, threads=5).offline_pool().slots, 1)
@@ -37,9 +37,9 @@ class Arrivals(unittest.IsolatedAsyncioTestCase):
             order.append(("evaluate", result))
             return result
 
-        with (patch("otb.batch.Project", project), patch("otb.batch.deliver", work),
-              patch("otb.batch.signing_key", return_value=b"key") as key,
-              patch("otb.batch.evaluate", finish)):
+        with (patch("runtime.batch.Project", project), patch("runtime.batch.deliver", work),
+              patch("runtime.batch.signing_key", return_value=b"key") as key,
+              patch("runtime.batch.evaluate", finish)):
             for audit in ("quick", "sample", "full"):
                 order.clear()
                 result = await run_batch(["late", "early"], None, online, object(),
@@ -82,8 +82,8 @@ class Arrivals(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(full_data)
             return SimpleNamespace(instance=case, event=Mock())
 
-        with (patch("otb.batch.Project", project), patch("otb.batch.deliver", work),
-              patch("otb.batch.evaluate", finish)):
+        with (patch("runtime.batch.Project", project), patch("runtime.batch.deliver", work),
+              patch("runtime.batch.evaluate", finish)):
             rows = await run_batch(["first", "second"], None, None, full_data=True, arrivals=[0, 0.01])
         self.assertEqual(order, ["first", "second"])
         self.assertEqual([r["planned_s"] for r in rows], [0, 0.01])

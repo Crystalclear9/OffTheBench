@@ -7,15 +7,15 @@ import secrets
 from contextlib import AsyncExitStack
 from pathlib import Path
 
-from otb.adapter import ChatCompletions, JsonAgent
-from otb.batch import deliver, evaluate
-from otb.evidence import save
-from otb.library import Library
-from otb.opencode import OpenCode, generation_options
-from otb.runtime import Project, signing_key, tool_context
-from otb.sandbox import Pool
-from otb.team import Team
-from scenarios import CASES
+from runtime.adapter import ChatCompletions, JsonAgent
+from runtime.batch import deliver, evaluate
+from runtime.evidence import save
+from runtime.library import Library
+from runtime.opencode import OpenCode, generation_options
+from runtime.project import Project, signing_key, tool_context
+from runtime.sandbox import Pool
+from runtime.team import Team
+from queries import CASES
 
 
 def version(folder):

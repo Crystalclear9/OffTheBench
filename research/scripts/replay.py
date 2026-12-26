@@ -15,9 +15,9 @@ from collections import defaultdict
 from pathlib import Path
 from urllib.parse import quote
 
-from otb.adapter import ChatCompletions
-from otb.sandbox import DEFAULT_MEMORY_GIB, DEFAULT_THREADS, Pool
-from otb.workload import percentiles
+from runtime.adapter import ChatCompletions
+from runtime.sandbox import DEFAULT_MEMORY_GIB, DEFAULT_THREADS, Pool
+from runtime.workload import percentiles
 
 
 def open_jsonl(path: Path):
@@ -239,7 +239,7 @@ async def replay_run(run_dir, summary, rows, service, pool, *, tools_mode="sleep
 
     data_path = None
     if tools_mode == "exec":
-        from scenarios import CASES
+        from queries import CASES
         task = CASES.get(summary.get("instance"))
         if task:
             data_path = task.full_data if summary.get("data_scale") == "full" else task.data

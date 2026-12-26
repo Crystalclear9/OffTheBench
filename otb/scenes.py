@@ -25,7 +25,7 @@ def default_research_python():
 
 
 def game_packs():
-    files = {key: GAMING / (key + ".jsonl") for key in ("cases", "extension", "levels")}
+    files = {key: GAMING / "queries" / (key + ".jsonl") for key in ("cases", "extension", "levels")}
     for name in os.getenv("OTB_GAMING_PACKS", "").split(os.pathsep):
         if not name:
             continue

@@ -9,10 +9,10 @@ import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from otb import ROOT
-from otb.report import delivery_summary, system_report
-from otb.telemetry import align, samples
-from otb.workload import analyze, from_trace, sandbox_metrics
+from runtime import ROOT
+from runtime.report import delivery_summary, system_report
+from runtime.telemetry import align, samples
+from runtime.workload import analyze, from_trace, sandbox_metrics
 
 
 class Workload(unittest.TestCase):

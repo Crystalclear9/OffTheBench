@@ -14,15 +14,15 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import quote
 
-from otb import ROOT
-from otb.opencode import OpenCode
-from otb.report import system_report
-from otb.runtime import Project
-from otb.sandbox import temp_root
-from otb.team import Team
-from otb.telemetry import samples
-from otb.workload import analyze, topology_metrics
-from scenarios import CASES, CORE_CASES
+from runtime import ROOT
+from runtime.opencode import OpenCode
+from runtime.report import system_report
+from runtime.project import Project
+from runtime.sandbox import temp_root
+from runtime.team import Team
+from runtime.telemetry import samples
+from runtime.workload import analyze, topology_metrics
+from queries import CASES, CORE_CASES
 from scripts.replay import replay_run, run_replay, turn_dependencies
 
 
@@ -50,7 +50,7 @@ class BenchmarkExtensions(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(dir=ROOT)
         self.addCleanup(self.tmp.cleanup)
-        self.patch = patch("otb.runtime.ROOT", Path(self.tmp.name))
+        self.patch = patch("runtime.project.ROOT", Path(self.tmp.name))
         self.patch.start()
         self.addCleanup(self.patch.stop)
         self.p = Project("A01", StubLibrary(), StubPool(), key=b"k" * 32)

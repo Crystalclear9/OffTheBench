@@ -8,11 +8,11 @@ import unittest
 
 import pandas as pd
 
-from otb.assessment import compare_control
-from scenarios import CASES
-from scenarios.research.folktables.catalog import TOPIC
-from scenarios.research.folktables.studies import STATES, STUDIES, manuscript
-from scenarios.research.panels.reference import evaluate_panel, revision, manuscript as panel_manuscript
+from runtime.assessment import compare_control
+from queries import CASES
+from queries.folktables.catalog import TOPIC
+from queries.folktables.studies import STATES, STUDIES, manuscript
+from queries.panels.reference import evaluate_panel, revision, manuscript as panel_manuscript
 
 
 def context(metrics):

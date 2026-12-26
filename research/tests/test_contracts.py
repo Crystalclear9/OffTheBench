@@ -6,11 +6,11 @@ import unittest
 from pathlib import Path
 from unittest.mock import AsyncMock, Mock
 
-from otb.adapter import verdict_schema
-from otb.assessment import probes, validate_issues, validate_responses, verdict_error, verdict_schema_for
-from otb.manuscript import Manuscript
-from otb.opencode import OpenCode
-from otb.rejudge import archived_request, replay
+from runtime.adapter import verdict_schema
+from runtime.assessment import probes, validate_issues, validate_responses, verdict_error, verdict_schema_for
+from runtime.manuscript import Manuscript
+from runtime.opencode import OpenCode
+from runtime.rejudge import archived_request, replay
 
 
 class Contracts(unittest.IsolatedAsyncioTestCase):
