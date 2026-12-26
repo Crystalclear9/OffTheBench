@@ -1,0 +1,35 @@
+{
+  "run_id": "gaming-check",
+  "clock_id": "controller",
+  "service_id": "offline",
+  "mode": "online",
+  "profile": "check",
+  "model": "none",
+  "timeout_s": 120,
+  "episodes": [
+    {
+      "episode_id": "test-1",
+      "scenario": "gaming",
+      "case_ref": "screeps/lab-3",
+      "at_s": 0.07
+    },
+    {
+      "episode_id": "test-3",
+      "scenario": "gaming",
+      "case_ref": "flatland/rail-3",
+      "at_s": 0.21
+    },
+    {
+      "episode_id": "test-5",
+      "scenario": "gaming",
+      "case_ref": "kaz/four-defenders",
+      "at_s": 0.35
+    },
+    {
+      "episode_id": "test-6",
+      "scenario": "gaming",
+      "case_ref": "gym-cooking/divider",
+      "at_s": 0.42
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-"""Exercise all three real CLI adapters against one scripted, private SSE service."""
+"""Exercise Research and Gaming with real CLI adapters against one scripted, private SSE service."""
 import asyncio
 import json
 import os
@@ -29,21 +29,6 @@ class Fixture(Handler):
             if not calls:
                 return self.respond(None,'game_play',dict(seat=seat,moves='012'))
             return self.respond("Done")
-        if 'coding_read' in names:
-            text = json.dumps(messages)
-            if 'coding_ci' in names:
-                actions=[('coding_ci', dict(feature=1)), ('coding_ci', dict(feature=2)),
-                         ('coding_submit', dict(decision='hold'))]
-            elif 'OfficeTaskScheduler' in text:
-                actions=[('coding_write', dict(code='def dashboard(): return []')),
-                         ('coding_test', dict(tests='assert solution.dashboard()==[]')),
-                         ('coding_submit', {})]
-            else:
-                actions=[('coding_write',dict(code="def solve(x): return sorted(k for k,v in x['deps'].items() if k not in x['done'] and set(v)<=set(x['done']))")),
-                         ('coding_test',{}), ('coding_submit',{})]
-            if len(calls)<len(actions):
-                return self.respond(None,*actions[len(calls)])
-            return self.respond("Done")
         original = self.rfile
         self.rfile = io.BytesIO(data)
         try:
@@ -62,10 +47,9 @@ with ThreadingHTTPServer(('127.0.0.1',0), Fixture) as server:
 
 
 @unittest.skipUnless(sys.platform == "linux" and (GAMING/".local").is_dir() and
-                     (GAMING.parent/"coding/sources/click2800/base.tgz").is_file() and
                      (RESEARCH/"otb/opencode/node_modules/.bin/opencode").exists(),
                      "requires the staged Linux assets and CLI")
-class Three(unittest.IsolatedAsyncioTestCase):
+class MixedCLI(unittest.IsolatedAsyncioTestCase):
     async def test_one_gateway_and_independent_grading(self):
         with tempfile.TemporaryDirectory(dir=os.getenv("OTB_TMPDIR")) as temp:
             root = Path(temp)
@@ -81,12 +65,9 @@ class Three(unittest.IsolatedAsyncioTestCase):
                 url = f"http://127.0.0.1:{port}/v1"
                 episodes = [
                     ("research","A01",{"collaboration":"auto"}),
-                    ("coding","marble/046-ready-v1",{}),
                     ("gaming","screeps/imported-lab",{"dataset":"new_game","period_s":.65}),
-                    ("coding","release/click2800-1-2",{}),
-                    ("coding","marble-open/005",{}),
                 ]
-                p = dict(run_id="all-cli", mode="online", profile="live", service_id="local-script",
+                p = dict(run_id="mixed-cli", mode="online", profile="live", service_id="local-script",
                          model="test", clock_id="controller", forward_metadata=True, capture=True, timeout_s=95,
                          max_tokens=8192, request_limit=38,
                          episodes=[dict(episode_id=str(i),at_s=i*.4,scenario=s,case_ref=c,options=o)
@@ -96,8 +77,7 @@ class Three(unittest.IsolatedAsyncioTestCase):
                 msg = ((root/"online/verdicts.jsonl").read_text()[-2800:],
                        (root/"fixture.err").read_text()[-630:])
                 self.assertEqual(result["outcomes_by_scene"],
-                                 {"research":{"accepted":1},"gaming":{"accepted":1},
-                                  "coding":{"accepted":2,"unverified":1}},msg)
+                                 {"research":{"accepted":1},"gaming":{"accepted":1}},msg)
                 self.assertFalse(result["without_model_requests"])
                 self.assertEqual(result["online_total"]["audit_model_requests"],1)
                 self.assertEqual(check(root/"online"),result)
@@ -105,7 +85,7 @@ class Three(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(check(root/"fixed"),rep)
                 self.assertEqual(rep["replay"]["succeeded"],result["model_requests"])
                 self.assertEqual(rep["outcomes_by_scene"],
-                                 {"research":{"replayed":1},"gaming":{"replayed":1},"coding":{"replayed":3}},
+                                 {"research":{"replayed":1},"gaming":{"replayed":1}},
                                  rep["replay"])
             finally:
                 server.stdin.close()

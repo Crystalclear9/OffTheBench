@@ -1,5 +1,5 @@
 {
-  "run_id": "joint-check",
+  "run_id": "mixed-check",
   "clock_id": "controller",
   "service_id": "offline",
   "mode": "online",
@@ -29,7 +29,7 @@
       "episode_id": "test-3",
       "scenario": "gaming",
       "case_ref": "flatland/rail-3",
-      "at_s": 0.21000000000000002
+      "at_s": 0.21
     },
     {
       "episode_id": "test-4",
@@ -41,19 +41,19 @@
       "episode_id": "test-5",
       "scenario": "gaming",
       "case_ref": "kaz/four-defenders",
-      "at_s": 0.35000000000000003
+      "at_s": 0.35
     },
     {
       "episode_id": "test-6",
       "scenario": "gaming",
       "case_ref": "gym-cooking/divider",
-      "at_s": 0.42000000000000004
+      "at_s": 0.42
     },
     {
       "episode_id": "test-7",
       "scenario": "research",
       "case_ref": "A01",
-      "at_s": 0.49000000000000005
+      "at_s": 0.49
     }
   ]
 }

@@ -53,7 +53,7 @@ class TestFramework(unittest.IsolatedAsyncioTestCase):
         return [json.loads(s) for s in (self.out / name).read_bytes().splitlines()]
 
     async def test_shared_endpoint_and_report(self):
-        names = ("coding", "research", "gaming")
+        names = ("example", "research", "gaming")
         cleaned = []
         batch = plan(*names)
         for i, slot in enumerate(batch["episodes"]):
@@ -80,7 +80,7 @@ class TestFramework(unittest.IsolatedAsyncioTestCase):
 
         scenes = dict(zip(names, map(adapter, ("maintainer", "author", "player")), strict=True))
         result = await run_batch(batch, scenes, self.out, upstream=self.url, api_key="service-secret")
-        self.assertTrue(result["all_three_overlap"])
+        self.assertGreater(result["all_planned_scenes_overlap_s"], 0)
         self.assertEqual(result["model_requests"], 3)
         self.assertEqual(len(cleaned), 3)
         self.assertEqual({x[1] for x in self.requests}, {"Bearer service-secret"})
@@ -115,16 +115,16 @@ class TestFramework(unittest.IsolatedAsyncioTestCase):
                         r.raise_for_status()
             return Verdict("incomplete")
 
-        batch = plan(*(["coding"] * 5))
+        batch = plan(*(["example"] * 5))
         for row, kind in zip(batch["episodes"], ["timeout", "error", "bad_version", "wrong_model",
                                                 "incomplete"], strict=True):
             row["options"] = {"kind": kind}
         batch["episodes"][0]["timeout_s"] = .08
-        summary = await run_batch(batch, {"coding": run_one}, self.out, upstream=self.url)
-        self.assertEqual(summary["outcomes_by_scene"]["coding"],
+        summary = await run_batch(batch, {"example": run_one}, self.out, upstream=self.url)
+        self.assertEqual(summary["outcomes_by_scene"]["example"],
                          {"timeout": 1, "error": 2, "unverified": 1, "incomplete": 1})
-        self.assertEqual(summary["online_by_scene"]["coding"]["slo_cases"], 5)
-        self.assertEqual(summary["online_by_scene"]["coding"]["on_time"], 0)
+        self.assertEqual(summary["online_by_scene"]["example"]["slo_cases"], 5)
+        self.assertEqual(summary["online_by_scene"]["example"]["on_time"], 0)
         self.assertFalse(self.requests)
         self.assertFalse(summary["missing_close"])
 
@@ -153,7 +153,7 @@ class TestFramework(unittest.IsolatedAsyncioTestCase):
 
 class TestReport(unittest.TestCase):
     def test_cohort_denominators_and_separate_clocks(self):
-        batch = plan("coding", "coding", "coding")
+        batch = plan("example", "example", "example")
         for i, (row, label) in enumerate(zip(batch["episodes"], ("ordinary", "review", "review"))):
             row.update(cohort=label, at_s=i)
         common = {"run_id": batch["run_id"], "clock_id": batch["clock_id"]}
@@ -166,7 +166,7 @@ class TestReport(unittest.TestCase):
                   dict(common, episode_id="1", type="need.used", event_id=2, need_event=1, t_s=3),
                   dict(common, episode_id="1", type="need.used", event_id=3, need_event=1, t_s=4),
                   dict(common, episode_id="2", type="need.open", event_id=1, t_s=4)]
-        stat = check_batch(batch, reversed(events), receipts)["online_by_scene"]["coding"]
+        stat = check_batch(batch, reversed(events), receipts)["online_by_scene"]["example"]
         self.assertEqual(stat["accepted_p95_s"], 4)
         self.assertEqual(stat["on_time_fraction"], 1 / 3)
         self.assertEqual(stat["accepted_per_s"], .2)
@@ -180,7 +180,7 @@ class TestReport(unittest.TestCase):
             check_batch(batch, events, receipts)
 
     def test_no_false_overlap_for_touching_intervals(self):
-        batch = plan("coding", "research", "gaming")
+        batch = plan("example", "research", "gaming")
         events, receipts = [], []
         for i, (begin, end) in enumerate(((0, 3), (1, 2), (2, 4))):
             ids = dict(run_id="loopback", clock_id="local", episode_id=str(i))
@@ -190,6 +190,6 @@ class TestReport(unittest.TestCase):
                     events.append(dict(ids, event_id=2 * rid + j, t_s=t, service_id="fixture",
                                        type="inference." + kind, request_id=rid))
         result = check_batch(batch, events, receipts)
-        self.assertFalse(result["all_three_overlap"])
+        self.assertEqual(result["all_planned_scenes_overlap_s"], 0)
         self.assertEqual(sum(result["exclusive_gateway_seconds"].values()), 4)
-        self.assertEqual(result["exclusive_gateway_seconds"]["coding+research"], 1)
+        self.assertEqual(result["exclusive_gateway_seconds"]["example+research"], 1)

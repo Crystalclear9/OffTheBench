@@ -127,12 +127,11 @@ def check_batch(plan, events, verdicts):
         counts[k] += 1
     # Half-open intervals. Multiple requests of one scene never multiply elapsed time.
     active, overlaps = Counter(), Counter()
-    previous, joint = 0.0, False
+    previous = 0.0
     for t, delta in sorted(changes.items()):
         present = sorted(s for s in active if active[s] > 0)
         if present and t > previous:
             overlaps["+".join(present)] += t - previous
-            joint |= {"coding", "gaming", "research"}.issubset(present)
         active.update(delta)
         previous = t
     require(all(n in needs and t >= needs[n] for n, t in used.items()), "unmatched need.used")
@@ -216,7 +215,6 @@ def check_batch(plan, events, verdicts):
         "without_model_requests": sorted(slots.keys() - counts.keys()),
         "missing_close": sorted(k for k, x in results.items() if x.get("closed_s") is None),
         "exclusive_gateway_seconds": {k: round(t, 9) for k, t in sorted(overlaps.items())},
-        "all_three_overlap": joint,
         "all_planned_scenes_overlap_s": round(overlaps.get("+".join(groups), 0.0), 9)
                                        if len(groups) > 1 else None,
         "profile": plan.get("profile", "live"),

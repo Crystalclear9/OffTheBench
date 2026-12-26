@@ -51,7 +51,7 @@ def catalogue():
 def extensions(modules=()):
     """Load trusted, explicitly selected Python adapters. Plans contain only IDs and data."""
     result = {}
-    for name in ("coding.scene", *modules):
+    for name in modules:
         adapter = importlib.import_module(name)
         key = adapter.SCENARIO
         require(re.fullmatch(r"[a-z][a-z0-9_-]*", key) and key not in {"research", "gaming", *result},
