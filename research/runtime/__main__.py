@@ -59,6 +59,8 @@ async def main(args):
             task = CASES[name]
             print(f"{name}\t{task.difficulty}\t{task.track}")
         return
+    if not (args.live or args.opencode) and any(getattr(CASES[k], "live_only", False) for k in cases):
+        raise ValueError("Imported research data requires --live or --opencode")
     if (args.opencode and len(cases) == 1 and args.deadline is None
             and args.case_timeout is None and os.getenv("OTB_MODEL") == "Qwen4-35B-A3B-FP8"):
         args.deadline = 1680

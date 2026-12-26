@@ -3,6 +3,7 @@ import asyncio
 import json
 from hashlib import sha256
 from contextlib import AsyncExitStack
+from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 from time import perf_counter
@@ -31,7 +32,8 @@ class Context:
     def __init__(self, plan, slot, workdir, gateway, epoch, log):
         self.episode_id = slot["episode_id"]
         self.model = plan["model"]
-        self.options = slot.get("options", {})
+        self.slot = deepcopy(slot)
+        self.options = deepcopy(slot.get("options", {}))
         self.workdir = workdir
         self.service_id = plan["service_id"]
         self.planned_at = epoch + slot["at_s"]
@@ -44,6 +46,8 @@ class Context:
         self._visible = {}
         self.phase = "online"
         self.model_requests = 0
+        self.successful_requests = 0
+        self.replay_successes = set()
         self.request_limit_hit = False
         self.capture = plan.get("capture", False)
         self.request_limit = slot.get("request_limit", plan.get("request_limit"))
@@ -80,19 +84,29 @@ class Context:
         """Log a scene event, returning its episode-local ID for later references."""
         require(not self._finished and not kind.startswith(("inference.", "gateway.", "task.", "delivery.")),
                 "reserved event or closed episode")
-        if kind == "need.used":
+        if kind in ("need.used", "need.withdrawn"):
             require(data.get("need_event") in self._needs, "reference the original need.open")
         ref = self._log(kind, **data)
         if kind == "need.open":
             self._needs.add(ref)
         return ref
 
+    def dependency(self, before_turn: str, after_turn: str, *, call_id: str | None = None):
+        """Link two X-OTB-Turn labels in this episode for fixed-work replay.
+
+        Use a call_id for a child dispatched while the parent is still streaming.
+        """
+        require(all(isinstance(t, str) and t.strip() for t in (before_turn, after_turn))
+                and before_turn != after_turn, "distinct turn IDs required")
+        require(call_id is None or (isinstance(call_id, str) and call_id), "invalid tool ID")
+        return self.emit("request.dependency", before=before_turn, after=after_turn, call=call_id)
+
     def available(self, delivery_id):
         """Mark a user-visible version. Only the version accepted by the verifier counts."""
         require(self.phase == "online" and not self._finished and isinstance(delivery_id, str) and delivery_id and delivery_id not in self._visible,
                 "expected a new delivery ID")
         self._visible[delivery_id] = self._now()
-        self._log("delivery.available", delivery_id=delivery_id)
+        self._log("delivery.available", delivery_id=delivery_id, available_s=self._visible[delivery_id])
 
 
 RunOne = Callable[[str, Context], Awaitable[Verdict | Pending]]
@@ -127,6 +141,7 @@ async def run_batch(plan: dict, scenes: dict[str, RunOne], output: Path, *, upst
 
 async def _execute(plan, scenes, output, *, upstream, api_key):
     plan = json.loads(json.dumps(plan, allow_nan=False))
+    plan["report_version"] = 2
     require(isinstance(plan.get("model"), str) and plan["model"].strip(), "model required")
     for slot in plan["episodes"]:
         slot.setdefault("timeout_s", plan.get("timeout_s"))
@@ -161,15 +176,16 @@ async def _execute(plan, scenes, output, *, upstream, api_key):
     def finish(ctx, result, end, error, **info):
         if result.status == ("replayed" if plan["mode"] == "online" else "accepted"):
             result = Verdict("unverified", reason="wrong verdict type for this mode")
-        if plan.get("require_inference") and result.status == "accepted" and not ctx.model_requests:
-            result = Verdict("unverified", reason="no online inference")
+        if (plan.get("require_inference", plan.get("profile") == "live")
+                and result.status == "accepted" and not ctx.successful_requests):
+            result = Verdict("unverified", reason="no successful online inference")
         try:
             row = outcome(ctx, result, end, root)
-        except (TypeError, ValueError, OSError) as exc:
+            if row["evidence_ref"]:
+                row["evidence_sha256"] = sha256((root / row["evidence_ref"]).read_bytes()).hexdigest()
+        except (TypeError, ValueError, OSError, RuntimeError) as exc:
             row = outcome(ctx, Verdict("error", reason=type(exc).__name__), end, root)
         row.update(info)
-        if row["evidence_ref"]:
-            row["evidence_sha256"] = sha256((root / row["evidence_ref"]).read_bytes()).hexdigest()
         row["online_end_s"] = end
         ctx._log("task.terminal", status=row["status"])
         if error:

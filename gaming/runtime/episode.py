@@ -36,6 +36,7 @@ class Episode:
         self.inbox = {p: [] for p in self.tokens.values()}
         self.owner = list(task.initial_state.get("owners", self.tokens.values()))
         self.invites = {p: asyncio.Event() for p in self.tokens.values()}
+        self.sessions = {}
         for p in self.owner:
             self.invites[p].set()
         self.offers = {}
@@ -50,6 +51,7 @@ class Episode:
         self.counter = 0
         self.stop = asyncio.Event()
         self.handlers = set()
+        self.evaluation = None
 
     def emit(self, kind, **fields):
         self.counter += 1
@@ -222,9 +224,16 @@ class Episode:
         self.stop.set()
 
     async def member(self, p, token, cwd):
-        await self.invites[p].wait()
-        if not self.stop.is_set():
+        while not self.stop.is_set():
+            await self.invites[p].wait()
+            if self.stop.is_set():
+                return
             await launch(self, p, token, cwd)
+            if self.service is None or self.harness != "opencode":
+                return
+            # A CLI can finish while its queued moves are still executing.
+            # Keep the seat, but let a later offer resume the same session.
+            self.invites[p].clear()
 
     async def team(self, tmp):
         jobs = []
@@ -254,6 +263,9 @@ class Episode:
                         job.result()
                 if self.gateway and not self.gateway.requests:
                     raise RuntimeError("No gateway requests observed; cannot validate inference")
+                if self.service is not None and self.world.done and not self.error:
+                    # Expose the actual verified result before waiting for the CLIs to exit.
+                    self.evaluation = self.evaluate_world()
         finally:
             self.stop.set()
             if jobs and self.mode == "paid" and self.world.done:
@@ -269,6 +281,14 @@ class Episode:
                 await asyncio.gather(*list(self.handlers), return_exceptions=True)
             if self.gateway:
                 await self.gateway.close()
+
+    def evaluate_world(self):
+        evidence = self.world.snapshot()
+        save(self.out / "evidence.json", evidence)
+        passed, score = judge(self.task, evidence, self.world.tick)
+        status = "success" if passed else "incomplete"
+        self.emit("evaluation.finished", status=status, score=score)
+        return status, score
 
     async def run(self):
         self.out.mkdir(parents=True)
@@ -299,11 +319,7 @@ class Episode:
                             await self.team(tmp)
                 if self.error or not self.world.done:
                     raise RuntimeError(self.error or "unfinished world")
-                evidence = self.world.snapshot()
-                save(self.out / "evidence.json", evidence)
-                passed, score = judge(self.task, evidence, self.world.tick)
-                status = "success" if passed else "incomplete"
-                self.emit("evaluation.finished", status=status, score=score)
+                status, score = self.evaluation or self.evaluate_world()
             except Exception as exc:  # noqa: BLE001 - a failed episode must remain in the batch denominator
                 self.error = self.error or f"{type(exc).__name__}: {exc}"
                 status = "timeout" if isinstance(exc, TimeoutError) else "error"

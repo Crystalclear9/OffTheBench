@@ -9,7 +9,7 @@ import sys
 
 from .report import check_batch, require
 from .runner import run_batch
-from .scenes import Scenes, catalogue, RESEARCH, extensions, check_receipt, default_research_python
+from .scenes import Scenes, catalogue, RESEARCH, extensions, check_receipt, default_research_python, adapter_cases, research_packs
 from .analysis import capacity, diagnose, expand
 
 
@@ -25,6 +25,7 @@ def check(folder, adapters=None):
     events = load(folder, "events.jsonl")
     report = check_batch(plan, events, records)
     ids = {slot["episode_id"]: i for i, slot in enumerate(plan["episodes"])}
+    deliveries = {(e["episode_id"], e["delivery_id"]): e for e in events if e["type"] == "delivery.available"}
     for row in records:
         if row["status"] not in ("accepted", "replayed"):
             continue
@@ -37,13 +38,19 @@ def check(folder, adapters=None):
         if row.get("evidence_sha256"):
             require(sha256(path.read_bytes()).hexdigest() == row["evidence_sha256"], "changed evidence")
         if row["status"] == "accepted":
-            require(any(e["episode_id"] == row["episode_id"] and e["type"] == "delivery.available"
-                        and e["delivery_id"] == row["delivery_id"] for e in events), "missing delivery")
+            marker = deliveries.get((row["episode_id"], row["delivery_id"]))
+            require(marker and marker.get("available_s", row["available_s"]) == row["available_s"]
+                    and row["available_s"] <= marker["t_s"] <= row["terminal_s"], "missing or changed delivery")
             check_receipt(path, row, plan["episodes"][ids[row["episode_id"]]], adapters)
     saved = json.loads((folder / "report.json").read_text(encoding="utf8"))
     if "replay" not in saved and plan["mode"] == "online":
         saved["replay"] = None
-    require(report == saved, "report does not match ledger")
+    if report != saved and "report_version" not in plan:
+        legacy = check_batch(plan, events, records, legacy_tool_times=True)
+        require(legacy == saved, "report does not match ledger")
+        report["recomputed_fields"] = ["tool_total_p95_s"]
+    else:
+        require(report == saved, "report does not match ledger")
     return report
 
 
@@ -74,7 +81,10 @@ async def run(plan, output, url, adapters=None):
 
 
 def main():
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(epilog=(
+        "Add a trusted scene with --adapter MODULE (SCENARIO, cases, validate, async run_one, verify). "
+        "OTB_RESEARCH_PACKS selects JSONL commissions with id, question, data (relative CSV). "
+        "OTB_GAMING_PACKS selects additional game JSONL files. Separate packs with os.pathsep."))
     parser.add_argument("--adapter", action="append", default=[], metavar="MODULE",
                         help="trusted in-process scene module, repeat for multiple extensions")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -103,13 +113,14 @@ def main():
         require(args.scene in {None, "research", "gaming", *adapters}, "unknown scenario")
         if args.scene in (None, "research"):
             subprocess.run([default_research_python(),
-                            "-B", "-m", "runtime", "--list-cases", "--case", "all"], cwd=RESEARCH, check=True)
+                            "-B", "-m", "runtime", "--list-cases", "--case", "all"], cwd=RESEARCH, check=True,
+                           env=dict(os.environ, OTB_RESEARCH_PACKS=research_packs()))
         if args.scene in (None, "gaming"):
             for (group, case), n in catalogue().items():
                 print(case, group, n, sep="\t")
         for name, adapter in adapters.items():
             if args.scene in (None, name):
-                for key in adapter.cases():
+                for key in adapter_cases(adapter):
                     print(key, name, sep="\t")
         return
     if args.command == "check":

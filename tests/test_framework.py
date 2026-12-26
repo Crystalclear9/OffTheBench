@@ -179,6 +179,17 @@ class TestReport(unittest.TestCase):
         with self.assertRaises(ValueError):
             check_batch(batch, events, receipts)
 
+    def test_tool_duration_keeps_retries_and_per_member_ids(self):
+        schedule = plan("sample")
+        ids = dict(run_id="loopback", clock_id="local", episode_id="0")
+        results = [dict(ids, status="incomplete", terminal_s=12)]
+        events = [dict(ids, event_id=i, t_s=t, type="tool."+kind, member=member, call_id="estimate")
+                  for i,(t,kind,member) in enumerate([(0,"start","lead"), (1,"start","peer"),
+                      (2,"end","peer"), (8,"end","lead"), (9,"start","lead"), (10,"end","lead")])]
+        for trace in (events, reversed(events)):
+            report = check_batch(schedule,trace,results)
+            self.assertEqual(report["online_total"]["tool_total_p95_s"],8)
+
     def test_no_false_overlap_for_touching_intervals(self):
         batch = plan("example", "research", "gaming")
         events, receipts = [], []

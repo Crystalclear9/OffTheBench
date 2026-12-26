@@ -38,7 +38,13 @@ async def main():
             jobs.pop(slot, None)
             reviews.pop(slot, None)
 
-    send("", "ready", cases=list(engine.available_cases()) if hasattr(engine, "available_cases") else [])
+    if hasattr(engine, "describe"):
+        command = json.loads(await asyncio.to_thread(sys.stdin.buffer.readline))
+        if command["op"] != "prepare":
+            raise ValueError("Expected a preflight request")
+        send("", "ready", cases=engine.describe(command["cases"]))
+    else:
+        send("", "ready", cases=[])
     try:
         while line := await asyncio.to_thread(sys.stdin.buffer.readline):
             command = json.loads(line)
@@ -46,7 +52,7 @@ async def main():
             if op == "run" and slot not in jobs:
                 reviews[slot] = asyncio.get_running_loop().create_future()
                 jobs[slot] = asyncio.create_task(start(slot, command))
-            elif op == "verify" and slot in reviews:
+            elif op == "verify" and slot in reviews and not reviews[slot].done():
                 reviews[slot].set_result(command["url"])
             elif op == "cancel" and slot in jobs:
                 jobs[slot].cancel()

@@ -40,6 +40,7 @@ async def launch(ep, p, token, cwd):
         else f"Only valid move characters: {ep.world.alphabet}. {ep.world.instructions}"
     )
     seats = [i for i, who in enumerate(ep.owner) if who == p]
+    resume = ep.sessions.get(p) if service else None
     assignment = (
         f"You initially control seats {seats}."
         if seats
@@ -56,6 +57,9 @@ World runs continuously, one character per step every {ep.period}s. Start immedi
 Use game_play promptly. Do not wait for consensus. Tell peers briefly about the work you take.
 Check errors with observe. Do not replace successful queued actions unless the plan changes.
 {ep.world.finish} Other tools unavailable.{ep.world.hint()}"""
+    if resume:
+        prompt += ("\nYour earlier session has been resumed after a new seat offer. "
+                   "Call game_observe to check the current offers and ownership before acting.")
     if service and service["options"].get("tool_guidance"):
         prompt += ("\nUse the game tools now. A text reply does not send an action. Start with "
                    "game_observe, inspect the actual world, then act with game_play or offer control. "
@@ -103,8 +107,7 @@ Check errors with observe. Do not replace successful queued actions unless the p
             config["model"],
             "--format",
             "json",
-            "--title",
-            f"Gaming {ep.mode} {p}",
+            *(["--session", resume] if resume else ["--title", f"Gaming {ep.mode} {p}"]),
             prompt,
         ]
         env = {
@@ -131,6 +134,7 @@ Check errors with observe. Do not replace successful queued actions unless the p
     ep.processes[p] = psutil.Process(proc.pid)
     ep.emit(
         "cli.started",
+        resumed=bool(resume),
         player=p,
         pid=proc.pid,
         model=config["model"] if ep.harness == "opencode" else PAID,
@@ -172,6 +176,10 @@ Check errors with observe. Do not replace successful queued actions unless the p
             )
         if await proc.wait() or not sid:
             raise RuntimeError(f"{p} OpenCode failed (exit {proc.returncode})")
+        if service:
+            if resume and resume != sid:
+                raise RuntimeError(f"Session changed while resuming {p}")
+            ep.sessions[p] = sid
     finally:
         if proc.returncode is None:
             proc.terminate()

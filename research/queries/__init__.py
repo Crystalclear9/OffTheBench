@@ -3,7 +3,10 @@
 from .folktables.catalog import CASES as folktables
 from .panels.catalog import CASES as panels
 
-CASES = {**folktables, **panels}
+from .external import load_packs
+
+BUILTINS = {**folktables, **panels}
+CASES = load_packs(BUILTINS)
 
 CORE_CASES = (
     "A01", "A08", "A13-V1", "A13-V2", "A13-V3", "A13-V4",
@@ -19,7 +22,7 @@ def select_cases(requested, difficulty=None):
             raise ValueError("Use one topic, core or all, or repeat --case with individual instances")
         name = requested[0]
         requested = CORE_CASES if name == "core" else [
-            k for k in CASES if name == "all" or k.startswith(name)
+            k for k in CASES if name == "all" or (k in BUILTINS and k.startswith(name))
         ]
     cases = [k for k in requested if not difficulty or CASES[k].difficulty == difficulty]
     if not cases:

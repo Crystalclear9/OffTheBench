@@ -39,7 +39,7 @@ def validate_plan(plan):
     return slots
 
 
-def check_batch(plan, events, verdicts):
+def check_batch(plan, events, verdicts, *, legacy_tool_times=False):
     """Validate the shared timeline. A historical run need not have all markers."""
     slots = validate_plan(plan)
     run, mode = plan["run_id"], plan["mode"]
@@ -75,7 +75,7 @@ def check_batch(plan, events, verdicts):
     req_meta, first, last = {}, {}, {}
     members, tools = defaultdict(set), defaultdict(list)
     audit_requests = Counter()
-    tool_start = {}
+    tool_times = defaultdict(list)
     for e in events:
         k = identity(e)
         event_key = k, e["event_id"]
@@ -103,8 +103,8 @@ def check_batch(plan, events, verdicts):
             last[slot_request] = e
         if kind == "member.join":
             members[k].add(e.get("member", e.get("player")))
-        if kind == "tool.start":
-            tool_start[k, e.get("call_id")] = t
+        if kind in ("tool.start", "tool.end", "tool.obsolete", "tool.cancelled"):
+            tool_times[k].append(e)
         if kind == "tool.end":
             tools[k].append(e)
         if kind not in {"inference.request", "inference.end"}:
@@ -114,6 +114,28 @@ def check_batch(plan, events, verdicts):
         require(e["request_id"] not in ("", None) and kind not in spans[request],
                 f"duplicate or missing request key {request}")
         spans[request][kind] = t
+
+    # Tool labels may be reused for retries and independently by different agents.
+    tool_latencies = defaultdict(list)
+    for k, trace in tool_times.items():
+        if legacy_tool_times:
+            # Read-only compatibility with archived, unversioned reports. Reproduce
+            # the original last-start calculation exactly before replacing it.
+            starts = {e.get("call_id"): e["t_s"] for e in trace if e["type"] == "tool.start"}
+            for e in tools[k]:
+                start = starts.get(e.get("call_id"))
+                if start is not None and start <= e["t_s"]:
+                    tool_latencies[k].append(e["t_s"] - start)
+            continue
+        active_tools = {}
+        for e in sorted(trace, key=lambda x: x["event_id"]):
+            ref = e.get("member"), e.get("call_id")
+            if e["type"] == "tool.start":
+                active_tools[ref] = e["t_s"]
+            else:
+                start = active_tools.pop(ref, None)
+                if start is not None and e["type"] == "tool.end" and e["t_s"] >= start:
+                    tool_latencies[k].append(e["t_s"] - start)
 
     changes = defaultdict(Counter)
     counts = Counter()
@@ -177,10 +199,7 @@ def check_batch(plan, events, verdicts):
                                        if usage and all("cached_tokens" in e for e in usage) else None),
             "tool_completions": len(tools_done), "tool_queue_p95_s": percentile(tool_wait,.95),
             "member_joins": sum(len(members[k]) for k in keys),
-            "tool_total_p95_s": percentile(
-                [e["t_s"] - tool_start[e["episode_id"], e.get("call_id")] for e in tools_done
-                 if (e["episode_id"],e.get("call_id")) in tool_start
-                 and tool_start[e["episode_id"],e.get("call_id")] <= e["t_s"]],.95),
+            "tool_total_p95_s": percentile([t for k in keys for t in tool_latencies[k]], .95),
             "used_p50_s": percentile(response, .50),
         }
 

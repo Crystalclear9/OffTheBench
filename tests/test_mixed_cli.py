@@ -63,6 +63,11 @@ class MixedCLI(unittest.IsolatedAsyncioTestCase):
             # P1 has no seat until P0 offers control. An accept alone is not use.
             task["initial"]["owners"] = ["P0", "P0", "P2", "P3"]
             imported.write_text(json.dumps(task)+"\n")
+            data = root / "field.csv"
+            data.write_text("area,year\nA,2019\nB,2019\nA,2020\nB,2020\n")
+            commissions = root / "commissions.jsonl"
+            commissions.write_text(json.dumps(dict(id="field-01", question="Count the sample rows.",
+                                                    data=data.name, description="One row per observation.")))
             with (root/"fixture.err").open("wb") as err:
                 server = await asyncio.create_subprocess_exec(
                     default_research_python(), "-B", "-c", SERVER, cwd=RESEARCH, stdin=-1, stdout=-1, stderr=err)
@@ -70,7 +75,7 @@ class MixedCLI(unittest.IsolatedAsyncioTestCase):
                 port = int(await asyncio.wait_for(server.stdout.readline(), 40))
                 url = f"http://127.0.0.1:{port}/v1"
                 episodes = [
-                    ("research","A01",{"collaboration":"auto"}),
+                    ("research","field-01",{"collaboration":"auto"}),
                     ("gaming","screeps/imported-lab",{"dataset":"new_game","period_s":.65}),
                 ]
                 p = dict(run_id="mixed-cli", mode="online", profile="live", service_id="local-script",
@@ -78,8 +83,14 @@ class MixedCLI(unittest.IsolatedAsyncioTestCase):
                          max_tokens=8192, request_limit=38,
                          episodes=[dict(episode_id=str(i),at_s=i*.4,scenario=s,case_ref=c,options=o)
                                    for i,(s,c,o) in enumerate(episodes)])
-                with patch.dict(os.environ, OTB_GAMING_PACKS=str(imported)):
+                with patch.dict(os.environ, OTB_GAMING_PACKS=str(imported),
+                                OTB_RESEARCH_PACKS=str(commissions)):
                     result = await run(p,root/"online",url)
+                    data.write_text("area,year\nA,2010\n")
+                    pinned = json.loads((root/"online/plan.json").read_text())
+                    with self.assertRaisesRegex(ValueError, "research data_sha256 changed"):
+                        await run(pinned,root/"changed",url)
+                    self.assertFalse((root/"changed").exists())
                 msg = ((root/"online/verdicts.jsonl").read_text()[-2800:],
                        (root/"fixture.err").read_text()[-630:])
                 self.assertEqual(result["outcomes_by_scene"],
@@ -88,6 +99,17 @@ class MixedCLI(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(result["online_total"]["audit_model_requests"],1)
                 self.assertEqual(check(root/"online"),result)
                 events = [json.loads(line) for line in (root/"online/events.jsonl").read_text().splitlines()]
+                game = [e for e in events if e["scenario"] == "gaming"]
+                terminal = next(e for e in game if e["type"] == "world.terminal")
+                judged = next(e for e in game if e["type"] == "evaluation.finished")
+                release = next(e for e in game if e["type"] == "delivery.available")
+                self.assertLessEqual(terminal["t_s"], judged["t_s"])
+                self.assertLessEqual(judged["t_s"], release["t_s"])
+                analysis = json.loads((root/"online/analysis.json").read_text())["episodes"]["1"]
+                self.assertGreaterEqual(analysis["world_to_delivery_s"], 0)
+                self.assertGreaterEqual(analysis["delivery_to_close_s"], 0)
+                self.assertLess(release["t_s"], max(e["t_s"] for e in game if e["type"] == "task.terminal"))
+                self.assertFalse(any(e["type"] == "resource.cleanup_failed" for e in events))
                 for scene, trigger in (("research","review"), ("gaming","seat_offer")):
                     opened = [e for e in events if e["type"] == "need.open" and e["scenario"] == scene
                               and e["trigger"] == trigger]

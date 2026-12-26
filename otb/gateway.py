@@ -19,6 +19,25 @@ class StreamMeter:
         self.builders = {}
         self.ready = []
         self.first = False
+        self.failed = False
+
+    def observe_usage(self, item):
+        response = item.get("response")
+        if (item.get("error") or item.get("type") in ("error", "response.failed")
+                or item.get("status") == "failed"
+                or (isinstance(response, dict) and response.get("error"))):
+            self.failed = True
+        usage = item.get("usage") or (response.get("usage") if isinstance(response, dict) else None)
+        if not isinstance(usage, dict):
+            return
+        for key, alt in [("prompt_tokens","input_tokens"), ("completion_tokens","output_tokens")]:
+            amount = usage.get(key, usage.get(alt))
+            if type(amount) is int and amount >= 0:
+                self.tokens[key] = amount
+        details = usage.get("prompt_tokens_details") or usage.get("input_tokens_details")
+        cached = details.get("cached_tokens") if isinstance(details, dict) else None
+        if type(cached) is int and cached >= 0:
+            self.tokens["cached_tokens"] = cached
 
     def feed(self, chunk):
         if self.buf is None:
@@ -38,14 +57,7 @@ class StreamMeter:
                 continue
             if not isinstance(item, dict):
                 continue
-            usage = item.get("usage") or (item.get("response") or {}).get("usage") or {}
-            for key, alt in [("prompt_tokens","input_tokens"), ("completion_tokens","output_tokens")]:
-                amount = usage.get(key, usage.get(alt))
-                if type(amount) is int:
-                    self.tokens[key] = amount
-            cached = (usage.get("prompt_tokens_details") or usage.get("input_tokens_details") or {}).get("cached_tokens")
-            if type(cached) is int:
-                self.tokens["cached_tokens"] = cached
+            self.observe_usage(item)
             for choice in item.get("choices") or []:
                 delta = choice.get("delta") or {}
                 for call in delta.get("tool_calls") or []:
@@ -203,7 +215,13 @@ class Gateway:
                     reply = web.StreamResponse(status=status, headers={
                         "Content-Type": response.headers.get("Content-Type", "application/json")})
                     await reply.prepare(req)
+                    plain = None if body.get("stream") else bytearray()
                     async for chunk in response.content.iter_any():
+                        if plain is not None:
+                            if len(plain) + len(chunk) <= 2**21:
+                                plain.extend(chunk)
+                            else:
+                                plain = None
                         if not size:
                             ctx._log("inference.first_bytes", **meta)
                         if body.get("stream") and meter.feed(chunk):
@@ -218,8 +236,21 @@ class Gateway:
                         meter.ready.clear()
                         size += len(chunk)
                         await reply.write(chunk)
+                    if plain:
+                        try:
+                            item = json.loads(plain)
+                        except (ValueError, RecursionError):
+                            pass
+                        else:
+                            if isinstance(item, dict):
+                                meter.observe_usage(item)
                     await reply.write_eof()
-                    outcome = "ok" if 200 <= status < 300 else "http_error"
+                    if not 200 <= status < 300:
+                        outcome = "http_error"
+                    elif not size or meter.failed:
+                        outcome = "response_error"
+                    else:
+                        outcome = "ok"
                     return reply
         except asyncio.CancelledError:
             outcome = "cancelled"
@@ -231,5 +262,9 @@ class Gateway:
             raise web.HTTPBadGateway() from None
         finally:
             self.pending.pop(task, None)
+            if outcome == "ok" and ctx.phase == "online":
+                ctx.successful_requests += 1
+                if "source_id" in meta:
+                    ctx.replay_successes.add(meta["source_id"])
             ctx._log("inference.end", **meta, status=status, outcome=outcome, response_bytes=size,
                      tool_call_ids=sorted(meter.calls), **meter.tokens)

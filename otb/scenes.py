@@ -3,6 +3,7 @@ import asyncio
 import contextlib
 from hashlib import sha256
 import importlib
+import inspect
 import re
 import json
 import os
@@ -11,7 +12,7 @@ import signal
 import sys
 
 from .runner import Pending, Verdict
-from .report import require, validate_plan
+from .report import require, validate_plan, valid_time
 
 ROOT = Path(__file__).resolve().parent.parent
 RESEARCH = ROOT / "research"
@@ -22,6 +23,11 @@ WORKER = ROOT / "otb" / "_worker.py"
 def default_research_python():
     local = RESEARCH / ".venv/bin/python"
     return os.getenv("OTB_RESEARCH_PYTHON") or (local if local.is_file() else sys.executable)
+
+
+def research_packs():
+    return os.pathsep.join(str(Path(x).resolve()) for x in
+                           os.getenv("OTB_RESEARCH_PACKS", "").split(os.pathsep) if x)
 
 
 def game_packs():
@@ -36,16 +42,19 @@ def game_packs():
     return files
 
 
-def catalogue():
+def game_index():
+    from gaming.queries.catalog import read_pack
     rows = {}
     for name, path in game_packs().items():
-        for line in path.read_text(encoding="utf8").splitlines():
-            if line.strip():
-                item = json.loads(line)
-                key = name, item["game"] + "/" + item["id"]
-                require(key not in rows, f"duplicate gaming case {key}")
-                rows[key] = item["players"]
+        digest, items = read_pack(path)
+        for item in items.values():
+            key = name, item["game"] + "/" + item["id"]
+            rows[key] = item["players"], digest
     return rows
+
+
+def catalogue():
+    return {key: players for key, (players, _) in game_index().items()}
 
 
 def extensions(modules=()):
@@ -53,13 +62,56 @@ def extensions(modules=()):
     result = {}
     for name in modules:
         adapter = importlib.import_module(name)
-        key = adapter.SCENARIO
-        require(re.fullmatch(r"[a-z][a-z0-9_-]*", key) and key not in {"research", "gaming", *result},
+        key = getattr(adapter, "SCENARIO", None)
+        require(isinstance(key, str) and re.fullmatch(r"[a-z][a-z0-9_-]*", key)
+                and key not in {"research", "gaming", *result},
                 f"invalid or duplicate scenario: {key}")
         for attr in ("run_one", "validate", "cases", "verify"):
             require(callable(getattr(adapter, attr, None)), f"{name} lacks {attr}")
+        for attr in ("cases", "validate", "verify", "case_version"):
+            if hasattr(adapter, attr):
+                hook = getattr(adapter, attr)
+                require(callable(hook) and not inspect.iscoroutinefunction(hook),
+                        f"{name}.{attr} must be a synchronous hook")
         result[key] = adapter
     return result
+
+
+def adapter_cases(adapter):
+    """Read a trusted catalogue once per batch. A plan cannot introduce an unlisted case."""
+    source = adapter.cases()
+    require(not isinstance(source, (str, bytes)), "adapter.cases() must enumerate case IDs")
+    identifiers = list(source)
+    require(all(isinstance(x, str) and x.strip() for x in identifiers)
+            and len(set(identifiers)) == len(identifiers), "invalid or duplicate adapter case")
+    return identifiers
+
+
+def attach(adapter):
+    """Give an external verifier the frozen file after online work, before scoring."""
+    async def one(key, ctx):
+        value = await adapter.run_one(key, ctx)
+        if not isinstance(value, Pending) and not (
+                isinstance(value, Verdict) and value.status == "accepted" and value.delivery_id in ctx._visible):
+            return value
+
+        async def audit():
+            v = await value.verify() if isinstance(value, Pending) else value
+            if not isinstance(v, Verdict) or v.status != "accepted":
+                return v
+            if v.delivery_id != value.delivery_id or not v.evidence_ref:
+                return Verdict("unverified", reason="missing evidence or changed version")
+            file = Path(v.evidence_ref)
+            path = (ctx.workdir / file).resolve()
+            if (file.is_absolute() or ".." in file.parts or not path.is_relative_to(ctx.workdir)
+                    or not path.is_file() or not path.stat().st_size):
+                return Verdict("unverified", reason="invalid evidence path")
+            valid = await asyncio.to_thread(adapter.verify, path, v.delivery_id, ctx.slot)
+            if valid is not True:
+                return Verdict("unverified", reason="adapter rejected evidence")
+            return v
+        return Pending(value.delivery_id, audit)
+    return one
 
 
 def check_receipt(path, row, slot, adapters):
@@ -74,11 +126,28 @@ def check_receipt(path, row, slot, adapters):
             "invalid version or receipt")
     if scene == "research":
         inputs = ["paper.md", "claims.json", "responses.json", "review.json"]
-        require(json.loads((path.parent / "assessment.json").read_text(encoding="utf8"))["accepted"],
-                "bad assessment")
+        pinned = slot.get("options", {}).get("data_sha256")
+        if pinned:
+            # The native project removes its temporary data link on close.
+            summary = json.loads((path.parent / "summary.json").read_text(encoding="utf8"))
+            require(data.get("data_sha256") == pinned == summary["data_sha256"]
+                    and data.get("brief_sha256") == slot["options"]["brief_sha256"] == summary["brief_sha256"]
+                    and summary["instance"] == slot["case_ref"] and summary["status"] == "accepted",
+                    "changed Research input or verdict")
+        assessment = (path.parent / "assessment.json").read_bytes()
+        require(json.loads(assessment)["accepted"] is True and
+                (not pinned or sha256(assessment).hexdigest() == data["assessment_sha256"]), "bad assessment")
         digest = sha256(b"".join(sha256((path.parent / name).read_bytes()).digest()
                                 for name in inputs)).hexdigest()
     else:
+        if "config_sha256" in data:
+            frozen = (path.parent / "config.json").read_bytes()
+            config = json.loads(frozen)
+            require(data["config_sha256"] == sha256(frozen).hexdigest()
+                    and config["task"]["task_id"] == slot["case_ref"], "changed game configuration")
+            if config["mode"] == "online":
+                require(data["dataset_sha256"] == slot["options"]["dataset_sha256"],
+                        "changed gaming dataset")
         digest = sha256((path.parent / "evidence.json").read_bytes()).hexdigest()
     require(data["version"] == digest, "changed delivery")
 
@@ -96,35 +165,47 @@ def check_options(plan, adapters=None):
         require(type(n) is int and n > 0, f"invalid {k}")
     require(plan["max_tokens"] < plan["context_tokens"], "invalid context limit")
     require(plan["cpu_slots"] <= 32 and plan["cpu_threads"] <= 64, "CPU budget out of range")
+    games = game_index() if any(r["scenario"] == "gaming" for r in plan["episodes"]) else {}
+    registered = {}
     for row in plan["episodes"]:
         scene, key, opts = row["scenario"], row["case_ref"], row.setdefault("options", {})
         if scene in adapters:
-            adapters[scene].validate(key, opts, plan)
+            adapter = adapters[scene]
+            if scene not in registered:
+                registered[scene] = set(adapter_cases(adapter))
+            require(key in registered[scene], f"unknown {scene} case {key}")
+            require(adapter.validate(key, opts, plan) is not False, f"invalid {scene} options")
+            if hasattr(adapter, "case_version"):
+                version = adapter.case_version(key, opts)
+                require(isinstance(version, str) and bool(version.strip())
+                        and row.setdefault("case_version", version) == version, "adapter case version changed")
             continue
-        allowed = {"research": ("client", "collaboration", "full_data", "tool_guidance", "show_input_schema"),
+        allowed = {"research": ("client", "collaboration", "full_data", "tool_guidance", "show_input_schema",
+                                "data_sha256", "brief_sha256"),
                    "gaming": ("client", "period_s", "dataset", "dataset_sha256", "tool_guidance")}
         require(scene in allowed and set(opts) <= set(allowed[scene]), "unsupported scene or option")
         require(type(opts.get("tool_guidance", False)) is bool, "invalid tool_guidance")
         require(type(opts.get("show_input_schema", False)) is bool, "invalid show_input_schema")
-        require(not opts.get("show_input_schema") or opts.get("client","opencode") == "opencode",
-                "schema display is an OpenCode option")
         client = opts.setdefault("client", ("pilot" if scene == "research" else "control") if test else "opencode")
+        require(not opts.get("show_input_schema") or client == "opencode",
+                "schema display is an OpenCode option")
         if scene == "gaming":
             require(client == ("control" if test else "opencode"), "gaming client/profile mismatch")
             name = opts.setdefault("dataset", "extension" if key == "flatland/rail-oncall" else "cases")
-            require((name, key) in catalogue(), f"unknown gaming case {key}")
+            require(isinstance(name, str) and (name, key) in games, f"unknown gaming case {key}")
             # A plan can select only a pack explicitly registered by the operator.
             require(not test or name == "cases", "this game pack has no scripted control")
-            fingerprint = sha256(game_packs()[name].read_bytes()).hexdigest()
+            _, fingerprint = games[name, key]
             require(opts.setdefault("dataset_sha256", fingerprint) == fingerprint, "gaming dataset changed")
             period = opts.setdefault("period_s", 0 if test else 0.85)
-            require(type(period) in (int, float) and (period >= 0 if test else period > 0), "invalid game period")
+            require(valid_time(period) and (test or period > 0), "invalid game period")
         else:
             require(client in (("pilot",) if test else ("opencode", "team")), "research client/profile mismatch")
             require(opts.setdefault("collaboration", "mas") in ("mas", "auto", "static", "single"),
                     "unknown collaboration mode")
             require(type(opts.setdefault("full_data", False)) is bool, "invalid data scale")
     plan["require_inference"] = not test
+    return games
 
 
 class Native:
@@ -151,6 +232,7 @@ class Native:
             env["OTB_GAME_INDEX"] = json.dumps({name: str(p) for name, p in game_packs().items()})
         if self.scene == "research":
             env["MPLCONFIGDIR"] = str(RESEARCH / "assets/fonts")
+            env["OTB_RESEARCH_PACKS"] = research_packs()
         with self.log.open("ab") as log:
             self.proc = await asyncio.create_subprocess_exec(
                 str(self.python), "-Bu", str(WORKER), cwd=RESEARCH if self.scene == "research" else GAMING,
@@ -158,6 +240,10 @@ class Native:
         self.ready = asyncio.get_running_loop().create_future()
         self.reader = asyncio.create_task(self.receive())
         async with asyncio.timeout(90):
+            if self.scene == "research":
+                requests = {(row["case_ref"], row["options"]["full_data"])
+                            for row in self.plan["episodes"] if row["scenario"] == self.scene}
+                await self.send(op="prepare", cases=sorted(requests))
             self.catalogue = await self.ready
 
     async def receive(self):
@@ -189,22 +275,36 @@ class Native:
             self.proc.stdin.close()
             try:
                 await asyncio.wait_for(self.proc.wait(), 7)
-            except TimeoutError:
+            except (TimeoutError, asyncio.CancelledError) as exc:
                 with contextlib.suppress(ProcessLookupError):
                     os.killpg(self.proc.pid, signal.SIGKILL)
                 await self.proc.wait()
+                if isinstance(exc, asyncio.CancelledError):
+                    raise
         await self.reader
 
-    async def run_one(self, case_ref, ctx):
+    async def run_one(self, case_ref, ctx, members=("team", "reviewer")):
         slot = ctx.episode_id
         self.slots[slot] = q = asyncio.Queue()
         refs = {}
         limits = dict(context=self.plan["context_tokens"], output=self.plan["max_tokens"],
                       input=self.plan["context_tokens"] - self.plan["max_tokens"])
-        members = ("team", "reviewer")
-        if self.scene == "gaming":
-            n = catalogue()[ctx.options["dataset"], case_ref]
-            members = [f"P{i}" for i in range(n)]
+
+        async def drain(expected):
+            # Only a Gaming worker has a separate result and teardown message.
+            try:
+                async with asyncio.timeout(7):
+                    while True:
+                        msg = await q.get()
+                        if msg["kind"] == "verdict":
+                            require(msg["status"] == expected.status
+                                    and msg.get("delivery_id") == expected.delivery_id,
+                                    "game worker failed after result")
+                            return
+                        if msg["kind"] == "event":
+                            ctx._log(msg["event"], **msg["fields"])
+            finally:
+                self.slots.pop(slot, None)
 
         async def read(audit=False):
             try:
@@ -213,7 +313,13 @@ class Native:
                     kind = msg["kind"]
                     if kind == "event":
                         event, fields = msg["event"], msg["fields"]
-                        if event == "need.used":
+                        if event == "game.result" and self.scene == "gaming":
+                            value = Verdict(**fields)
+                            if value.status == "accepted":
+                                ctx.available(value.delivery_id)
+                            ctx.cleanup.push_async_callback(drain, value)
+                            return value
+                        if event in ("need.used", "need.withdrawn"):
                             fields["need_event"] = refs[fields["ref"]]
                         eid = ctx.emit(event, **fields)
                         if event == "need.open":
@@ -228,7 +334,8 @@ class Native:
                         return Verdict(msg["status"], msg.get("evidence_ref"),
                                        msg.get("delivery_id"), msg.get("reason", ""))
             except BaseException:
-                await abort()
+                # Account for abort acknowledgement as cleanup, outside the online deadline.
+                ctx.cleanup.push_async_callback(abort)
                 raise
 
         async def abort():
@@ -257,7 +364,7 @@ class Native:
 class Scenes:
     def __init__(self, plan, research_python=None, gaming_python=None, adapters=None):
         self.adapters = extensions() if adapters is None else adapters
-        check_options(plan, self.adapters)
+        self.games = check_options(plan, self.adapters)
         self.plan = plan
         self.research = None
         self.research_python = research_python or default_research_python()
@@ -278,7 +385,14 @@ class Scenes:
                 if row["scenario"] == "research":
                     require(row["case_ref"] in self.research.catalogue,
                             "unknown research case or missing data/verification assets: " + row["case_ref"])
-        registry = {key: a.run_one for key, a in self.adapters.items()}
+                    desc = self.research.catalogue[row["case_ref"]]
+                    opts = row["options"]
+                    require(not desc["live_only"] or opts["client"] != "pilot",
+                            "external research cases require profile=live")
+                    for key, value in (("brief_sha256", desc["brief_sha256"]),
+                                       ("data_sha256", desc["full" if opts["full_data"] else "short"])):
+                        require(opts.setdefault(key, value) == value, f"research {key} changed")
+        registry = {key: attach(a) for key, a in self.adapters.items()}
         registry["gaming"] = self.game
         if self.research:
             registry["research"] = self.research.run_one
@@ -288,4 +402,5 @@ class Scenes:
         worker = Native("gaming", self.plan, ctx.workdir / "native.log", self.gaming_python)
         ctx.cleanup.push_async_callback(worker.close)
         await worker.start()
-        return await worker.run_one(case_ref, ctx)
+        n, _ = self.games[ctx.options["dataset"], case_ref]
+        return await worker.run_one(case_ref, ctx, [f"P{i}" for i in range(n)])

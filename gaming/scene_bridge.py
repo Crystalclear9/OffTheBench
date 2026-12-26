@@ -29,6 +29,8 @@ class MeasuredGame(Episode):
                         tool=fields["op"], ok=fields["result"].get("ok", False))
         elif kind == "team.transfer":
             seat = fields["seat"]
+            if seat in self.taken:
+                self.notify("need.withdrawn", ref=self.taken.pop(seat)[0], reason="superseded_transfer")
             if seat in self.offered:
                 self.taken[seat] = (self.offered.pop(seat), fields["player"])
             self.notify(kind, **fields)
@@ -47,10 +49,26 @@ class MeasuredGame(Episode):
             self.notify("client.tool", member=fields["player"], call=fields["call_id"],
                         session=fields["session_id"], action_id=fields["action_id"], tool=fields["tool"])
         elif kind in ("team.invite", "game.superseded", "cli.started", "cli.closed", "system.sample"):
-            self.notify("member.join" if kind == "cli.started" else kind, **fields)
+            event = ("member.resume" if fields.get("resumed") else "member.join") if kind == "cli.started" else kind
+            self.notify(event, **fields)
         elif kind == "evaluation.finished":
             self.notify(kind, **fields)
         return event_id
+
+    def evaluate_world(self):
+        status, score = super().evaluate_world()
+        if status == "success":
+            digest = hashlib.sha256((self.out / "evidence.json").read_bytes()).hexdigest()
+            save(self.out / "receipt.json", dict(version=digest, accepted=True, case=self.task.task_id,
+                 final_state="evidence.json", tick=self.world.tick, score=score,
+                 config_sha256=hashlib.sha256((self.out/"config.json").read_bytes()).hexdigest(),
+                 dataset_sha256=(self.service or {}).get("options", {}).get("dataset_sha256")))
+            self.result = dict(status="accepted", evidence_ref="game/receipt.json", delivery_id=digest)
+        else:
+            self.result = dict(status="incomplete", reason="game.incomplete")
+        if self.service is not None:
+            self.notify("game.result", **self.result)
+        return status, score
 
     def action(self, p, op, args, aid):
         result = super().action(p, op, args, aid)
@@ -74,9 +92,7 @@ class Engine:
         if dataset not in packs:
             raise ValueError("unrecognized game dataset")
         path = Path(packs[dataset])
-        if opts.get("dataset_sha256") and hashlib.sha256(path.read_bytes()).hexdigest() != opts["dataset_sha256"]:
-            raise ValueError("gaming dataset changed")
-        cases = load_cases(path)
+        cases = load_cases(path, expected=opts.get("dataset_sha256"))
         task = cases[spec["case_ref"].split("/")[-1]]
         if task.task_id != spec["case_ref"]:
             raise ValueError("game does not match case")
@@ -91,9 +107,6 @@ class Engine:
         episode = MeasuredGame(task, out, "control" if control else "online", period,
                                time.monotonic(), emit=emit, service=None if control else spec)
         status = await episode.run()
-        if status != "success":
+        if status not in ("success", "incomplete"):
             return dict(status=status, reason="game." + status)
-        digest = hashlib.sha256((out / "evidence.json").read_bytes()).hexdigest()
-        save(out / "receipt.json", dict(version=digest, accepted=True, case=task.task_id,
-             verdict="verdict.json", final_state="evidence.json", tick=episode.world.tick))
-        return dict(status="accepted", evidence_ref="game/receipt.json", delivery_id=digest)
+        return episode.result

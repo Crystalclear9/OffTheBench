@@ -1,7 +1,6 @@
 """Dataset adapter: trusted per-game parameters, no solver actions in the dataset."""
 
-import json
-import re
+from queries.catalog import read_pack
 from collections import Counter
 from importlib.metadata import version
 
@@ -10,34 +9,13 @@ from scripts.prepare import REV
 from runtime.tasks import ROOT, Task
 
 
-def load_cases(path=ROOT / "queries/cases.jsonl"):
+def load_cases(path=ROOT / "queries/cases.jsonl", *, expected=None):
     cases = {}
-    for line in path.read_text(encoding="utf8").splitlines():
-        if not line.strip():
-            continue
-        r = json.loads(line)
-        game = r["game"]
-        n = r["players"]
-        key = r["id"]
-        if (
-            not re.fullmatch("[a-zA-Z0-9_-]+", key)
-            or key in cases
-            or game not in GAMES
-            or type(n) != int
-            or not 2 <= n <= 32
-        ):
-            raise ValueError(f"invalid case {key}")
-        if game == "screeps" and n != 4 or game == "gym-cooking" and n > 4:
-            raise ValueError(f"unsupported team size: {key}")
-        owners = r["initial"].get("owners")
-        if owners is not None and (
-            not isinstance(owners, list)
-            or len(owners) != n
-            or any(p not in {f"P{i}" for i in range(n)} for p in owners)
-        ):
-            raise ValueError(f"invalid initial controllers: {key}")
-        if not 1 <= r["initial"]["ticks"] <= 10000 or not 0 < r.get("timeout", 180) <= 3600:
-            raise ValueError(f"bad time budget: {key}")
+    _, entries = read_pack(path, expected)
+    for key, r in entries.items():
+        game, n = r["game"], r["players"]
+        if game not in GAMES:
+            raise ValueError(f"no simulator for {game}")
         source = {
             "gym-cooking": REV,
             "flatland": version("flatland-rl"),

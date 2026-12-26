@@ -48,6 +48,30 @@ class Extensions(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(ValueError):
                 check_options(p)
 
+    def test_reject_invalid_game_packs_before_starting_workers(self):
+        path = self.dir / "bad.jsonl"
+        original = json.loads((ROOT / "gaming/queries/cases.jsonl").read_text().splitlines()[0])
+        broken = [
+            dict(players=True), dict(game="missing"), dict(goal=" "),
+            dict(initial=dict(original["initial"], owners=["P0"])),
+            dict(initial=dict(original["initial"], ticks=-1)),
+            dict(check={"orders":0}), dict(check={"orders":4})]
+        with patch.dict(os.environ, OTB_GAMING_PACKS=str(path)):
+            for update in broken:
+                path.write_text(json.dumps(dict(original,**update)))
+                with self.subTest(update=update), self.assertRaises(ValueError):
+                    catalogue()
+
+    def test_plan_cannot_change_model_mode_or_source(self):
+        for scope, options in [("research",{"show_input_schema":True}),
+                               ("research",{"client":"team"}),
+                               ("gaming",{"client":"opencode"}),
+                               ("gaming",{"dataset":"../unknown"})]:
+            p = plan("A01" if scope == "research" else "screeps/lab-3",scope)
+            p["episodes"][0]["options"] = options
+            with self.subTest(scope=scope,opts=options),self.assertRaises(ValueError):
+                check_options(p)
+
     def example(self):
         (self.dir / "example_adapter.py").write_text("""
 from otb import Verdict

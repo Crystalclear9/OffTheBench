@@ -88,6 +88,25 @@ class Engine:
                     continue
             yield code
 
+    def describe(self, requested):
+        available = set(self.available_cases())
+        files = {}
+        descriptors = {}
+        for key, full in requested:
+            if key not in available:
+                continue
+            task = CASES[key]
+            path = task.full_data if full else task.data
+            if path not in files:
+                with path.open("rb") as f:
+                    files[path] = hashlib.file_digest(f, "sha256").hexdigest()
+            entry = descriptors.setdefault(key, {
+                "live_only": getattr(task, "live_only", False),
+                "brief_sha256": hashlib.sha256(task.brief().encode()).hexdigest(),
+            })
+            entry["full" if full else "short"] = files[path]
+        return descriptors
+
     async def run(self, spec, emit, submitted):
         code = spec["case_ref"]
         if code not in CASES:
@@ -100,6 +119,11 @@ class Engine:
         target = Path(spec["workdir"]) / ("study-" + secrets.token_hex(8))
         project = MeasuredProject(code, self.library, self.pool, self.key, emit=emit,
                                   full_data=opts.get("full_data", False), run_dir=target)
+        brief_sha = hashlib.sha256(project.brief.encode()).hexdigest()
+        if (opts.get("data_sha256", project.snapshot) != project.snapshot or
+                opts.get("brief_sha256", brief_sha) != brief_sha):
+            project.close()
+            raise ValueError("Research task changed after preflight")
         project.sandbox_config = dict(online=self.pool.config(), offline=self.offline.config())
         project.tool_guidance = opts.get("tool_guidance", False)
         if opts.get("show_input_schema", False):
@@ -158,7 +182,8 @@ class Engine:
                     return dict(status="rejected" if record["status"] == "quality_failed" else "unverified",
                                 reason=record["status"])
                 save(target / "receipt.json", dict(version=digest, case=code, accepted=True,
-                     manuscript="paper.md", assessment="assessment.json", data_sha256=project.snapshot))
+                     manuscript="paper.md", assessment="assessment.json", data_sha256=project.snapshot,
+                     brief_sha256=brief_sha, assessment_sha256=hashlib.sha256(assessment.read_bytes()).hexdigest()))
                 return dict(status="accepted", delivery_id=digest, evidence_ref=target.name + "/receipt.json")
             finally:
                 if not project.log.closed:

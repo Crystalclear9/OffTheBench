@@ -115,6 +115,36 @@ class Joint(unittest.IsolatedAsyncioTestCase):
         report = await run_batch(batch, {"sample":run}, self.dest, upstream=self.url)
         self.assertEqual(report["outcomes_by_scene"]["sample"], {"unverified":2})
 
+    async def test_historical_tool_retries_are_audited_before_recomputation(self):
+        from otb.__main__ import check
+        from otb.report import check_batch
+
+        async def perform(_, ctx):
+            for delay in (.04, .001):
+                ctx.emit("tool.start", call_id="metric")
+                await asyncio.sleep(delay)
+                ctx.emit("tool.end", call_id="metric")
+            return Verdict("incomplete")
+
+        result = await run_batch(plan("x"), {"sample":perform}, self.dest, upstream=self.url)
+        saved = json.loads((self.dest/"plan.json").read_text())
+        archived = check_batch(saved,self.records("events.jsonl"),self.records("verdicts.jsonl"),
+                               legacy_tool_times=True)
+        self.assertLess(archived["online_total"]["tool_total_p95_s"],
+                        result["online_total"]["tool_total_p95_s"])
+        (self.dest/"report.json").write_text(json.dumps(archived))
+        with self.assertRaises(ValueError):
+            check(self.dest)
+        saved.pop("report_version")
+        (self.dest/"plan.json").write_text(json.dumps(saved))
+        updated = check(self.dest)
+        self.assertEqual(updated.pop("recomputed_fields"), ["tool_total_p95_s"])
+        self.assertEqual(updated,result)
+        archived["online_total"]["tool_total_p95_s"] = 0
+        (self.dest/"report.json").write_text(json.dumps(archived))
+        with self.assertRaises(ValueError):
+            check(self.dest)
+
     async def test_replay_only_forwards_opt_in_role_headers(self):
         async def run(_, ctx):
             await self.invoke(ctx)
@@ -218,6 +248,9 @@ class Joint(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(capacity(batches[:1], policy)["highest_contiguous_pass_per_s"])
         with self.assertRaises(ValueError):
             capacity([batches[0],batches[0]], policy)
+        batches[1][2]["cleanup_issues"] = ["leftover"]
+        self.assertEqual(capacity(batches[:2], policy)["points"][0]["status"], "fail")
+        batches[1][2].pop("cleanup_issues")
         batches[1][0]["episodes"][0]["options"] = {"case_sha256": "different"}
         with self.assertRaisesRegex(ValueError, "different system or workload"):
             capacity(batches[:2], policy)

@@ -1,6 +1,8 @@
 """Offline regression tests for the four environments and runner boundaries."""
 
+import asyncio
 import io
+import shutil
 import json
 import tempfile
 import time
@@ -105,6 +107,52 @@ class Boundaries(unittest.IsolatedAsyncioTestCase):
         entry["client_metadata"] = {}
         with self.assertRaises(RuntimeError):
             confirm_version([entry])
+
+    async def test_finished_cli_can_be_invited_again(self):
+        ep = self.episode("lab-3", "online")
+        ep.service = {"model": "test"}
+        calls = []
+
+        async def finish(episode, player, token, cwd):
+            calls.append(episode.sessions.get(player))
+            episode.sessions[player] = "saved"
+            if len(calls) == 2:
+                episode.stop.set()
+
+        with patch("runtime.episode.launch", finish):
+            job = asyncio.create_task(ep.member("P1", "test", self.root))
+            await asyncio.sleep(0)
+            self.assertFalse(ep.invites["P1"].is_set())
+            ep.action("P0", "tell", {"to":"P1", "message":"hello"}, 1)
+            await asyncio.sleep(0)
+            self.assertEqual(calls, [None])
+            self.assertTrue(ep.action("P0","offer",{"to":"P1","seat":0},2)["ok"])
+            await asyncio.wait_for(job, 2)
+            self.assertEqual(calls, [None, "saved"])
+            self.assertEqual(ep.owner[0],"P0")
+
+    @unittest.skipUnless(shutil.which("opencode"), "requires the native CLI")
+    async def test_resume_uses_same_opencode_session(self):
+        from runtime.client import launch
+        async def reply(req):
+            await req.read()
+            chunk = dict(id="fixture", model="test", object="chat.completion.chunk", created=1,
+                         choices=[dict(index=0,delta=dict(role="assistant",content="Done"),finish_reason="stop")])
+            return web.Response(text="data: " + json.dumps(chunk) + "\n\ndata: [DONE]\n\n",
+                                content_type="text/event-stream")
+        app = web.Application()
+        app.router.add_post("/v1/chat/completions",reply)
+        async with TestServer(app) as server:
+            ep = self.episode("lab-3", "online")
+            ep.port = 1
+            ep.service = dict(model="test", routes={"P1":str(server.make_url("/v1"))},
+                              options={}, limits={"input":14336,"output":2048,"context":16384})
+            for _ in range(2):
+                await asyncio.wait_for(launch(ep,"P1","local",self.root), 35)
+            records = [json.loads(x) for x in ep.log.getvalue().splitlines()]
+            self.assertEqual([x["resumed"] for x in records if x["type"] == "cli.started"], [False,True])
+            self.assertEqual({x["session_id"] for x in records if x["type"] == "cli.closed"},
+                             {ep.sessions["P1"]})
 
     def test_reserve_only_starts_on_offer(self):
         t = load_cases(ROOT / "queries/extension.jsonl")["rail-oncall"]

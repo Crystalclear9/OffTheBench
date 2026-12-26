@@ -15,13 +15,15 @@ from .runner import Verdict, _execute
 def compile_episode(folder, events, start):
     """Connect real session turns and explicitly identified child, review and invitation edges."""
     done = {e["request_id"]: e for e in events if e["type"] == "inference.end"}
-    rows, streams, turns, tools = {}, defaultdict(list), {}, {}
+    rows, streams, turns, tools = {}, defaultdict(list), {}, defaultdict(list)
     unresolved = []
     for e in sorted(events, key=lambda item: item["t_s"]):
         if e["type"] != "inference.request":
             continue
         rid = e["request_id"]
-        require(rid.isalnum() and rid in done, "missing request end")
+        require(isinstance(rid, str) and rid.isalnum() and rid in done and rid not in rows,
+                "duplicate request or missing request end")
+        require(e["protocol"] in ("chat/completions", "responses"), "unknown replay route")
         path = folder / "requests" / (rid + ".json")
         require(path.is_file() and path.resolve().is_relative_to(folder.resolve()),
                 f"missing captured input for {rid}")
@@ -36,9 +38,10 @@ def compile_episode(folder, events, start):
                               sha=e["body_sha256"], parents=set(), source_outcome=done[rid]["outcome"],
                               prompt=done[rid].get("prompt_tokens"), output=done[rid].get("completion_tokens"))
         if native.get("turn"):
-            turns[native["turn"]] = rid
+            turn = native["turn"]
+            turns[turn] = rid if turn not in turns else None
         for call in done[rid].get("tool_call_ids", []):
-            tools[call] = rid
+            tools[call].append(rid)
         prior = [x for x in streams[session] if rows[x]["end"] <= row["start"]]
         if prior:
             row["parents"].add(prior[-1])
@@ -47,8 +50,12 @@ def compile_episode(folder, events, start):
 
     markers = {(e["request_id"], e["call"]): e for e in events if e["type"] == "inference.tool_ready"}
 
+    order = {rid: i for i, rid in enumerate(rows)}
+
     def edge(a, b, reason, call=None):
-        if a and b and a != b and rows[a]["end"] <= rows[b]["start"]:
+        if not a or not b or order[a] >= order[b]:
+            unresolved.append(reason)
+        elif rows[a]["end"] <= rows[b]["start"]:
             rows[b]["parents"].add(a)
         elif (a, call) in markers and b and a != b and rows[a]["start"] < rows[b]["start"]:
             mark = markers[a, call]
@@ -68,9 +75,16 @@ def compile_episode(folder, events, start):
     for e in sorted(events, key=lambda row: row["t_s"]):
         if e["type"] == "delegate.start":
             pending[e.get("call")].append(e)
-        if e["type"] == "team.invite" and streams.get(e["member"]):
+        if e["type"] == "request.dependency":
+            edge(turns.get(e.get("before")), turns.get(e.get("after")), "adapter", e.get("call"))
+        if e["type"] == "team.invite":
             call = actions.get(e["action_id"])
-            edge(tools.get(call), streams[e["member"]][0], "invitation", call)
+            parents = [x for x in tools.get(call, []) if rows[x]["start"] <= e["t_s"]
+                       and (not e.get("player") or rows[x]["member"] == e["player"])]
+            children = [x for x, row in rows.items()
+                        if row["member"] == e["member"] and row["start"] >= e["t_s"]]
+            edge(parents[0] if len(parents) == 1 else None, children[0] if children else None,
+                 "invitation", call)
         if e["type"] == "delegate.end":
             candidates = pending[e.get("call")]
             matches = [x for x in candidates if x.get("turn_id") == e.get("turn_id")]
@@ -198,7 +212,8 @@ async def replay(source, output, upstream, service_id, run_id):
             if gate:
                 gate.set()
         ctx.on_tool_delta = release_delta
-        ok = set()
+        # Use the gateway verdict, including protocol errors returned with HTTP 200.
+        ok = ctx.replay_successes
         receipt = ctx.workdir / "replay.json"
         public = [{k: v for k, v in row.items() if k != "path"} for row in nodes.values()]
         async with ClientSession(timeout=ClientTimeout(total=None)) as http:
@@ -224,8 +239,6 @@ async def replay(source, output, upstream, service_id, run_id):
                     async with http.post(url, data=raw, headers=headers) as resp:
                         async for _chunk in resp.content.iter_any():
                             pass
-                        if 200 <= resp.status < 300:
-                            ok.add(row["id"])
                 finally:
                     for (ref, index, name), gate in gates.items():
                         if ref == row["id"] and not gate.is_set():

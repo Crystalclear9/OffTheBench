@@ -73,7 +73,11 @@ class Project:
         self.data = self.run / ("data" + source.suffix)
         # Link a single blinded snapshot. Keep the source directory outside the worker.
         try:
-            os.link(source, self.data)
+            if getattr(self.task, "live_only", False):
+                # Operator CSVs may be updated in place. Preserve this episode's bytes.
+                shutil.copyfile(source, self.data)
+            else:
+                os.link(source, self.data)
         except OSError as exc:
             if exc.errno != errno.EXDEV:
                 raise
